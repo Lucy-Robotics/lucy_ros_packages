@@ -231,7 +231,7 @@ TEST_F(ActuatorSharedStateSpans, WritingCurrentsAndLoadsLeavesOtherArraysUntouch
 // SharedMemoryChannel over a real POSIX segment
 // ---------------------------------------------------------------------------
 
-TEST_F(SharedMemoryChannelTest, CreateZeroFillsEveryArrayAndLeavesPositionsUnreported)
+TEST_F(SharedMemoryChannelTest, CreateZeroFillsEveryArrayButMarksPositionsUnreported)
 {
   constexpr std::size_t kN = 3;
   auto channel = SharedMemoryChannel::create(name_, kN);
