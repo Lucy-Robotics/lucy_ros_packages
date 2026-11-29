@@ -69,7 +69,7 @@ from launch.substitutions import PathJoinSubstitution
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
-from lucy_config_generator.data_dir import prepare_config_dir
+from lucy_config_generator.seeding import prepare_config_dir
 from lucy_config_generator.stack_inputs import stack_inputs
 
 MODES = ("mock", "sim", "real")

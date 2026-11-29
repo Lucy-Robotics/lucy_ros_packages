@@ -3,8 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from ament_index_python.packages import get_package_share_directory
-from lucy_config_generator.data_dir import active_generated_files
-from lucy_config_generator.data_dir import prepare_config_dir
+from lucy_config_generator.generated_files import active_generated_files
+from lucy_config_generator.seeding import prepare_config_dir
 import rclpy
 
 from .config_store import ConfigStore

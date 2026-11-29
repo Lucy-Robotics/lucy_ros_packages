@@ -1,11 +1,12 @@
 from pathlib import Path
 from types import SimpleNamespace
 
+from lucy_config_generator.data_dir import generated_dir_for
 from lucy_control_supervisor.supervisor_node import ControlSupervisorNode
 import pytest
 
 
-def _node(tmp_path: Path, config_dir: str):
+def _node(tmp_path: Path, config_dir: str, package_root: str = ""):
     package = tmp_path / "package"
     params = {
         "urdf_path": str(package / "robot.urdf.xacro"),
@@ -16,6 +17,8 @@ def _node(tmp_path: Path, config_dir: str):
         "gazebo_only": False,
         "ros2_control_file": "robot_ros2_control.xacro",
         "config_dir": config_dir,
+        "package_root": package_root,
+        "bridge_when_uncalibrated": False,
     }
     return SimpleNamespace(
         get_parameter=lambda name: SimpleNamespace(value=params[name])
@@ -25,6 +28,7 @@ def _node(tmp_path: Path, config_dir: str):
 @pytest.fixture
 def hardware(tmp_path, monkeypatch):
     monkeypatch.delenv("LUCY_CONFIG_DIR", raising=False)
+    monkeypatch.setenv("LUCY_CACHE_DIR", str(tmp_path / "cache"))
     config_dir = tmp_path / "data" / "hardware"
     config_dir.mkdir(parents=True)
     (config_dir / "active.yaml").write_text(
@@ -34,20 +38,12 @@ def hardware(tmp_path, monkeypatch):
     return config_dir
 
 
-def test_package_files_until_anything_is_generated(tmp_path, hardware):
+def test_a_config_dir_runs_the_stack_on_the_cache(tmp_path, hardware):
+    generated = generated_dir_for(hardware)
+    generated.mkdir(parents=True)
+    (generated / "joint_limits.yaml").write_text("x\n", encoding="utf-8")
     cfg = ControlSupervisorNode._cfg(_node(tmp_path, str(hardware)))
-    assert cfg.controllers_yaml == tmp_path / "package" / "controllers.yaml"
-    assert cfg.ros2_control_file == "robot_ros2_control.xacro"
-    assert cfg.generated_xacro_args == ()
     assert cfg.config_dir == hardware
-
-
-def test_generated_files_replace_the_package_ones(tmp_path, hardware):
-    generated = hardware.parent / "generated"
-    generated.mkdir()
-    for name in ("arm_ros2_control.xacro", "controllers.yaml", "joint_limits.yaml"):
-        (generated / name).write_text("x\n", encoding="utf-8")
-    cfg = ControlSupervisorNode._cfg(_node(tmp_path, str(hardware)))
     assert cfg.controllers_yaml == generated / "controllers.yaml"
     assert cfg.ros2_control_file == "arm_ros2_control.xacro"
     assert cfg.generated_xacro_args == (
@@ -64,4 +60,5 @@ def test_config_dir_falls_back_to_the_environment(tmp_path, hardware, monkeypatc
 def test_no_config_dir_keeps_the_package_files(tmp_path, hardware):
     cfg = ControlSupervisorNode._cfg(_node(tmp_path, ""))
     assert cfg.config_dir is None
+    assert cfg.controllers_yaml == tmp_path / "package" / "controllers.yaml"
     assert cfg.generated_xacro_args == ()

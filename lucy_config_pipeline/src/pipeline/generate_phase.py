@@ -4,8 +4,8 @@ from pathlib import Path
 import shutil
 
 from lucy_config_generator.calibration import urdf_limits_from_config
-from lucy_config_generator.data_dir import JOINT_LIMITS_FILE
 from lucy_config_generator.generate import generate
+from lucy_config_generator.generated_files import JOINT_LIMITS_FILE
 from lucy_config_generator.schema import resolve_generated_files
 import yaml
 

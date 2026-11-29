@@ -9,7 +9,8 @@ import os
 from pathlib import Path
 
 from .data_dir import CONFIG_DIR_ENV
-from .data_dir import generated_files
+from .generated_files import generated_files
+from .generated_files import GeneratedFiles
 
 
 @dataclass(frozen=True)
@@ -17,6 +18,14 @@ class StackInputs:
     controllers_yaml: Path
     ros2_control_file: str
     xacro_args: tuple[str, ...]
+
+    @classmethod
+    def generated(cls, files: GeneratedFiles) -> StackInputs:
+        return cls(
+            controllers_yaml=files.controllers_yaml,
+            ros2_control_file=files.ros2_control_file,
+            xacro_args=tuple(files.xacro_args()),
+        )
 
     def xacro_mappings(self) -> list[str]:
         mappings = list(self.xacro_args)
@@ -35,11 +44,4 @@ def stack_inputs(
 ) -> StackInputs:
     if config_dir is None:
         return StackInputs(controllers_yaml, ros2_control_file, ())
-    generated = generated_files(config_dir)
-    if generated.ros2_control_dir is not None:
-        ros2_control_file = generated.ros2_control_file
-    return StackInputs(
-        controllers_yaml=generated.controllers_yaml or controllers_yaml,
-        ros2_control_file=ros2_control_file,
-        xacro_args=tuple(generated.xacro_args()),
-    )
+    return StackInputs.generated(generated_files(config_dir))

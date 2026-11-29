@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from lucy_config_generator.data_dir import generated_dir_for
 from lucy_config_generator.stack_inputs import config_dir_or_env
 from lucy_config_generator.stack_inputs import stack_inputs
 import pytest
@@ -22,14 +23,6 @@ def hardware(tmp_path: Path) -> Path:
         encoding="utf-8",
     )
     return config_dir
-
-
-def generate(hardware: Path, *names: str) -> Path:
-    out = hardware.parent / "generated"
-    out.mkdir(exist_ok=True)
-    for name in names:
-        (out / name).write_text("x\n", encoding="utf-8")
-    return out
 
 
 def test_config_dir_parameter_wins_over_the_environment(monkeypatch, tmp_path):
@@ -49,14 +42,9 @@ def test_unknown_config_dir_keeps_the_package_files():
     assert inputs.xacro_mappings() == ["ros2_control_file:=robot_ros2_control.xacro"]
 
 
-def test_nothing_generated_yet_keeps_the_package_files(hardware):
-    inputs = stack_inputs(hardware, PACKAGE_CONTROLLERS, "")
-    assert inputs.controllers_yaml == PACKAGE_CONTROLLERS
-    assert inputs.xacro_mappings() == []
-
-
-def test_generated_files_replace_the_package_ones(hardware):
-    out = generate(hardware, "arm_ros2_control.xacro", "controllers.yaml")
+def test_a_config_dir_always_runs_on_the_cache(monkeypatch, hardware, tmp_path):
+    monkeypatch.setenv("LUCY_CACHE_DIR", str(tmp_path / "cache"))
+    out = generated_dir_for(hardware)
     inputs = stack_inputs(hardware, PACKAGE_CONTROLLERS, "robot_ros2_control.xacro")
     assert inputs.controllers_yaml == out / "controllers.yaml"
     assert inputs.xacro_mappings() == [
@@ -65,10 +53,10 @@ def test_generated_files_replace_the_package_ones(hardware):
     ]
 
 
-def test_generated_limits_alone_keep_the_package_ros2_control(hardware):
-    out = generate(hardware, "joint_limits.yaml")
-    inputs = stack_inputs(hardware, PACKAGE_CONTROLLERS, "robot_ros2_control.xacro")
-    assert inputs.xacro_mappings() == [
-        f"joint_limits_file:={out / 'joint_limits.yaml'}",
-        "ros2_control_file:=robot_ros2_control.xacro",
-    ]
+def test_generated_limits_are_passed_on(monkeypatch, hardware, tmp_path):
+    monkeypatch.setenv("LUCY_CACHE_DIR", str(tmp_path / "cache"))
+    out = generated_dir_for(hardware)
+    out.mkdir(parents=True)
+    (out / "joint_limits.yaml").write_text("x\n", encoding="utf-8")
+    inputs = stack_inputs(hardware, PACKAGE_CONTROLLERS, "")
+    assert f"joint_limits_file:={out / 'joint_limits.yaml'}" in inputs.xacro_mappings()
