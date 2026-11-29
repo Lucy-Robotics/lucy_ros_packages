@@ -23,6 +23,10 @@ class ConfigStore(
     ConfigStorePresetsMixin,
 ):
     config_dir: Path
+    defaults_dir: Path | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "config_dir", self.config_dir.resolve())
+        object.__setattr__(
+            self, "defaults_dir", (self.defaults_dir or self.config_dir).resolve()
+        )

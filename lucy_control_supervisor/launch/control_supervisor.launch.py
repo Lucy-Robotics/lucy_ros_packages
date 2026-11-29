@@ -24,6 +24,7 @@ def generate_launch_description():
             DeclareLaunchArgument(
                 "ros2_control_file", default_value="inmoov_ros2_control.xacro"
             ),
+            DeclareLaunchArgument("config_dir", default_value=""),
             Node(
                 package="lucy_control_supervisor",
                 executable="control_supervisor_node",
@@ -39,6 +40,7 @@ def generate_launch_description():
                         "gazebo_only": LaunchConfiguration("gazebo_only"),
                         "autostart": LaunchConfiguration("autostart"),
                         "ros2_control_file": LaunchConfiguration("ros2_control_file"),
+                        "config_dir": LaunchConfiguration("config_dir"),
                     }
                 ],
             ),

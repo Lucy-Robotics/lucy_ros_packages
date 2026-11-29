@@ -19,7 +19,7 @@ from .flash import run_flash_phase
 from .generate_phase import generate_to_dir
 from .generate_phase import install_firmware_outputs
 from .generate_phase import install_ros2_control_outputs
-from .generate_phase import limits_file
+from .generate_phase import restore_urdf_limits
 from .generate_phase import sync_urdf_limits
 from .models import PipelinePaths
 from .selection import all_selected_serials_empty
@@ -28,7 +28,6 @@ from .selection import resolve_mapping_input
 from .selection import select_boards_to_process
 from .selection import skip_mcu_reason
 from ..config_store import ConfigStore
-from ..config_store.io import atomic_write_text
 from ..error_format import format_error_lines
 from ..ros_wait import wait_for_future
 from ..validation import urdf_crosscheck
@@ -319,7 +318,7 @@ def run_execute(
     finally:
         mega_flash_locks.close()
         if urdf_before is not None and not result.success:
-            atomic_write_text(limits_file(store, paths), urdf_before)
+            restore_urdf_limits(paths, urdf_before)
 
 
 def _build_failed_lines(build_failed_boards: list[str]) -> list[str]:

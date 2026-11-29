@@ -20,6 +20,9 @@ import threading
 import time
 from typing import List
 
+from lucy_config_generator.data_dir import CONFIG_DIR_ENV
+from lucy_config_generator.stack_inputs import config_dir_or_env
+from lucy_config_generator.stack_inputs import stack_inputs
 from lucy_control_supervisor.bridges import bridge_executable
 from lucy_control_supervisor.bridges import BRIDGE_EXECUTABLES
 from lucy_control_supervisor.bridges import bridge_processes
@@ -103,6 +106,8 @@ class _StackConfig:
     use_mock_hardware: bool
     gazebo_only: bool
     ros2_control_file: str
+    config_dir: Path | None = None
+    generated_xacro_args: tuple[str, ...] = ()
 
 
 class ControlSupervisorNode(Node):
@@ -132,6 +137,7 @@ class ControlSupervisorNode(Node):
         self.declare_parameter("gazebo_only", False)
         self.declare_parameter("autostart", True)
         self.declare_parameter("ros2_control_file", "inmoov_ros2_control.xacro")
+        self.declare_parameter("config_dir", "")
 
         self._children: List[_ManagedProc] = []
         self._restart_lock = False
@@ -168,19 +174,25 @@ class ControlSupervisorNode(Node):
         return super().destroy_node()
 
     def _cfg(self) -> _StackConfig:
-        return _StackConfig(
-            urdf_path=Path(self.get_parameter("urdf_path").value).resolve(),
-            base_path=Path(self.get_parameter("base_path").value).resolve(),
-            controllers_yaml=Path(
-                self.get_parameter("controllers_yaml").value
-            ).resolve(),
-            use_gazebo_sim=bool(self.get_parameter("use_gazebo_sim").value),
-            use_mock_hardware=bool(self.get_parameter("use_mock_hardware").value),
-            gazebo_only=bool(self.get_parameter("gazebo_only").value),
-            ros2_control_file=str(
+        config_dir = config_dir_or_env(self.get_parameter("config_dir").value)
+        inputs = stack_inputs(
+            config_dir,
+            Path(self.get_parameter("controllers_yaml").value).resolve(),
+            str(
                 self.get_parameter("ros2_control_file").value
                 or "inmoov_ros2_control.xacro"
             ).strip(),
+        )
+        return _StackConfig(
+            urdf_path=Path(self.get_parameter("urdf_path").value).resolve(),
+            base_path=Path(self.get_parameter("base_path").value).resolve(),
+            controllers_yaml=inputs.controllers_yaml,
+            use_gazebo_sim=bool(self.get_parameter("use_gazebo_sim").value),
+            use_mock_hardware=bool(self.get_parameter("use_mock_hardware").value),
+            gazebo_only=bool(self.get_parameter("gazebo_only").value),
+            ros2_control_file=inputs.ros2_control_file,
+            config_dir=config_dir,
+            generated_xacro_args=inputs.xacro_args,
         )
 
     def _xacro_cmd(self, cfg: _StackConfig) -> list[str]:
@@ -191,6 +203,7 @@ class ControlSupervisorNode(Node):
             f"use_gazebo_sim:={'true' if cfg.use_gazebo_sim else 'false'}",
             f"use_mock_hardware:={'true' if cfg.use_mock_hardware else 'false'}",
             f"ros2_control_file:={cfg.ros2_control_file}",
+            *cfg.generated_xacro_args,
         ]
         try:
             return [*node_argv("xacro", "xacro"), *tail]
@@ -421,13 +434,15 @@ class ControlSupervisorNode(Node):
                 + "> in the robot package's config/control.launch.yaml"
             )
             return
-        config_dir = (
-            os.environ.get("LUCY_CONFIG_DIR")
-            or cfg.controllers_yaml.parent / "hardware"
-        )
+        if cfg.config_dir is None:
+            self.get_logger().error(
+                f"LUCY_BRIDGE: no hardware config directory: set {CONFIG_DIR_ENV} or the "
+                "config_dir parameter (lucy.launch.py sets it)"
+            )
+            return
         try:
             processes = bridge_processes(
-                bridge, Path(config_dir) / "active.yaml", urdf_xml
+                bridge, cfg.config_dir / "active.yaml", urdf_xml
             )
         except ValueError as exc:
             self.get_logger().error(f"LUCY_BRIDGE: {exc}")

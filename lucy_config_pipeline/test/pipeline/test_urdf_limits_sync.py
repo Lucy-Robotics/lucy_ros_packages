@@ -5,16 +5,14 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 
-from lucy_config_generator.calibration import apply_urdf_limits
 from lucy_config_generator.calibration import generated_limit_mismatches
 import pytest
 from src.config_store import ConfigStore
+from src.pipeline.generate_phase import limits_xacro_args
+from src.pipeline.generate_phase import restore_urdf_limits
 from src.pipeline.generate_phase import sync_urdf_limits
+import yaml
 
-URDF = (
-    '<robot><joint name="Rotation" type="revolute">'
-    '<limit effort="10" velocity="10" lower="-1.9" upper="1.9"/></joint></robot>'
-)
 ACTUATOR = {
     "id": "rotation",
     "urdf_joint": "Rotation",
@@ -28,17 +26,14 @@ ACTUATOR = {
 
 @pytest.fixture
 def server(tmp_path: Path):
-    limits_file = tmp_path / "limits.xacro"
-    limits_file.write_text(URDF, encoding="utf-8")
-    # The entry xacro only includes the file with the limits, as on the SO-ARM101.
-    entry = tmp_path / "robot.urdf.xacro"
-    entry.write_text(
-        '<robot><xacro:include filename="limits.xacro"/></robot>', encoding="utf-8"
-    )
-    store = ConfigStore(tmp_path / "hardware")
+    package = tmp_path / "package"
+    package.mkdir()
+    store = ConfigStore(tmp_path / "hardware", defaults_dir=package)
     store.ensure_layout()
-    paths = SimpleNamespace(urdf_xacro=entry, robot_root=tmp_path)
-    return SimpleNamespace(store=store, paths=paths, urdf=limits_file)
+    paths = SimpleNamespace(generated_dir=tmp_path / "generated")
+    return SimpleNamespace(
+        store=store, paths=paths, limits=tmp_path / "generated" / "joint_limits.yaml"
+    )
 
 
 def sync(server, data):
@@ -47,41 +42,57 @@ def sync(server, data):
 
 def stock(server):
     server.store.stock_urdf_limits_yaml.write_text(
-        "urdf: limits.xacro\njoints:\n  Rotation: [-1.9, 1.9]\n", encoding="utf-8"
+        "joints:\n  Rotation: [-1.9, 1.9]\n  Jaw: [-0.1, 1.7]\n", encoding="utf-8"
     )
+
+
+def written(server) -> dict:
+    return yaml.safe_load(server.limits.read_text(encoding="utf-8"))["joints"]
 
 
 def test_calibrated_preset_writes_its_own_limits(server):
     stock(server)
-    before = sync(server, {"calibration": {}, "actuators": [ACTUATOR]})
-    text = server.urdf.read_text()
-    assert before == URDF
-    assert 'lower="-2.14159"' in text
-    assert 'upper="1.85841"' in text
-    assert 'effort="10"' in text
+    assert sync(server, {"calibration": {}, "actuators": [ACTUATOR]}) == ""
+    assert written(server) == {"Rotation": [-2.14159, 1.85841], "Jaw": [-0.1, 1.7]}
 
 
 def test_preset_without_calibration_goes_back_to_stock(server):
     stock(server)
     sync(server, {"calibration": {}, "actuators": [ACTUATOR]})
-    sync(server, {"actuators": [ACTUATOR]})
-    assert 'lower="-1.9" upper="1.9"' in server.urdf.read_text()
+    before = sync(server, {"actuators": [ACTUATOR]})
+    assert "Rotation: [-2.14159, 1.85841]" in before
+    assert written(server) == {"Rotation": [-1.9, 1.9], "Jaw": [-0.1, 1.7]}
 
 
 def test_robot_without_stock_limits_is_left_alone(server):
     assert sync(server, {"calibration": {}, "actuators": [ACTUATOR]}) is None
-    assert server.urdf.read_text() == URDF
+    assert not server.limits.exists()
+    assert limits_xacro_args(server.paths) == []
 
 
-def test_so_arm101_profile_points_at_the_file_with_the_limits():
+def test_xacro_reads_the_generated_limits_once_there_are_any(server):
+    stock(server)
+    sync(server, {"actuators": [ACTUATOR]})
+    assert limits_xacro_args(server.paths) == [f"joint_limits_file:={server.limits}"]
+
+
+def test_restore_puts_back_the_previous_limits_or_none(server):
+    stock(server)
+    first = sync(server, {"actuators": [ACTUATOR]})
+    second = sync(server, {"calibration": {}, "actuators": [ACTUATOR]})
+    restore_urdf_limits(server.paths, second)
+    assert written(server)["Rotation"] == [-1.9, 1.9]
+    restore_urdf_limits(server.paths, first)
+    assert not server.limits.exists()
+
+
+def test_so_arm101_stock_limits_are_readable():
     root = Path(__file__).resolve().parents[4] / "so_arm101_urdf"
-    stock_file = root / "config/hardware/urdf_limits_stock.yaml"
-    if not stock_file.is_file():
+    hardware = root / "config/hardware"
+    if not (hardware / "urdf_limits_stock.yaml").is_file():
         pytest.skip("so_arm101_urdf is not next to this repository")
-    store = ConfigStore(root / "config/hardware")
-    relative, limits = store.read_stock_urdf_limits()
-    text = (root / relative).read_text(encoding="utf-8")
-    assert apply_urdf_limits(text, limits)
+    _relative, limits = ConfigStore(hardware).read_stock_urdf_limits()
+    assert {"Rotation", "Jaw"} <= set(limits)
 
 
 def xacro(limit_min=1.0, lower=-2.14159) -> str:

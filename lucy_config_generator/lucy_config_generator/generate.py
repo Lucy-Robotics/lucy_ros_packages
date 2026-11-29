@@ -10,6 +10,7 @@ from pathlib import Path
 import shutil
 import subprocess
 from typing import Any
+from typing import Sequence
 import xml.etree.ElementTree as ET
 
 import jinja2
@@ -48,7 +49,10 @@ def load_hardware_yaml(path: Path) -> dict[str, Any]:
 
 
 def _xacro_argv(
-    urdf_xacro: Path, base_path: Path, controller_config: Path
+    urdf_xacro: Path,
+    base_path: Path,
+    controller_config: Path,
+    xacro_args: Sequence[str] = (),
 ) -> list[str]:
     """Prefer ``ros2 run xacro xacro`` so broken distro ``xacro`` console scripts still work."""
     tail = [
@@ -56,6 +60,7 @@ def _xacro_argv(
         f"base_path:={base_path}",
         f"controller_config:={controller_config}",
         "use_gazebo_sim:=false",
+        *xacro_args,
     ]
     if shutil.which("ros2") is not None:
         return ["ros2", "run", "xacro", "xacro", *tail]
@@ -95,6 +100,7 @@ def _expand_urdf_xacro(
     urdf_xacro: Path,
     base_path: Path,
     controller_config: Path,
+    xacro_args: Sequence[str] = (),
 ) -> str:
     if not urdf_xacro.is_file():
         raise FileNotFoundError(urdf_xacro)
@@ -102,7 +108,7 @@ def _expand_urdf_xacro(
         raise FileNotFoundError(base_path)
     if not controller_config.is_file():
         raise FileNotFoundError(controller_config)
-    cmd = _xacro_argv(urdf_xacro, base_path, controller_config)
+    cmd = _xacro_argv(urdf_xacro, base_path, controller_config, xacro_args)
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=120, check=False)
     if r.returncode != 0:
         raise RuntimeError(f"xacro failed: {r.stderr}")
@@ -113,10 +119,11 @@ def urdf_joint_names(
     urdf_xacro: Path,
     base_path: Path,
     controller_config: Path,
+    xacro_args: Sequence[str] = (),
 ) -> set[str]:
     """Joint names from processed URDF (same args as thais_urdf xacro smoke)."""
     names, _ = _parse_urdf_joints_xml(
-        _expand_urdf_xacro(urdf_xacro, base_path, controller_config)
+        _expand_urdf_xacro(urdf_xacro, base_path, controller_config, xacro_args)
     )
     return names
 
@@ -125,10 +132,11 @@ def urdf_joint_limits(
     urdf_xacro: Path,
     base_path: Path,
     controller_config: Path,
+    xacro_args: Sequence[str] = (),
 ) -> dict[str, tuple[float, float]]:
     """URDF position limits (rad) keyed by joint name."""
     _, limits = _parse_urdf_joints_xml(
-        _expand_urdf_xacro(urdf_xacro, base_path, controller_config)
+        _expand_urdf_xacro(urdf_xacro, base_path, controller_config, xacro_args)
     )
     return limits
 
@@ -517,6 +525,7 @@ def generate(
     targets: set[str],
     boards_filter: set[str] | None,
     simulation_only: bool = False,
+    xacro_args: Sequence[str] = (),
 ) -> None:
     """Validate YAML and write selected artifacts into output_dir."""
     data = load_hardware_yaml(input_yaml)
@@ -530,7 +539,7 @@ def generate(
     output_dir.mkdir(parents=True, exist_ok=True)
     names = resolve_generated_files(data)
 
-    urdf_xml = _expand_urdf_xacro(urdf_xacro, base_path, controller_config)
+    urdf_xml = _expand_urdf_xacro(urdf_xacro, base_path, controller_config, xacro_args)
     urdf_names, urdf_limits = _parse_urdf_joints_xml(urdf_xml)
 
     extra: list[str] = []

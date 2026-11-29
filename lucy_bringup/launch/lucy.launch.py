@@ -69,6 +69,8 @@ from launch.substitutions import PathJoinSubstitution
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
+from lucy_config_generator.data_dir import prepare_config_dir
+from lucy_config_generator.stack_inputs import stack_inputs
 
 MODES = ("mock", "sim", "real")
 BRIDGES = ("linux", "mcu_bridge")
@@ -186,13 +188,26 @@ def _resolve_robot_paths(context):
     base_rel = launch_defaults.get("base_path", "description")
     controllers_rel = launch_defaults.get("controllers_yaml", "config/controllers.yaml")
 
+    config_dir = prepare_config_dir(
+        robot_package,
+        robot_root / "config" / "hardware",
+        LaunchConfiguration("config_dir").perform(context),
+    )
+    inputs = stack_inputs(config_dir, Path(_abs(controllers_rel)), "")
+
     defaults = {
         "urdf_path": _abs(urdf_rel),
         # Goes into a file:// URI in the xacro, so it must be posix.
         "base_path": Path(_abs(base_rel)).as_posix(),
-        "controllers_yaml": _abs(controllers_rel),
+        "controllers_yaml": str(inputs.controllers_yaml),
     }
-    actions = []
+    actions = [
+        SetLaunchConfiguration("config_dir", str(config_dir)),
+        SetLaunchConfiguration(
+            "generated_xacro_args",
+            "".join(f" {arg}" for arg in inputs.xacro_mappings()),
+        ),
+    ]
     for key, default_value in defaults.items():
         if not LaunchConfiguration(key).perform(context).strip():
             actions.append(SetLaunchConfiguration(key, default_value))
@@ -324,8 +339,10 @@ def generate_launch_description():
         "config_dir",
         default_value="",
         description=(
-            "Override hardware config directory for lucy_config_pipeline "
-            "(empty = <robot_package>/config/hardware)"
+            "Hardware config directory (presets, active preset, calibration). Empty -> "
+            "$LUCY_CONFIG_DIR, else ${LUCY_DATA_DIR:-${XDG_DATA_HOME:-~/.local/share}/lucy}"
+            "/robots/<robot_package>/hardware, seeded from the package's default preset. "
+            "Generated files go to ../generated next to it"
         ),
     )
 
@@ -364,7 +381,8 @@ def generate_launch_description():
         "controllers_yaml",
         default_value="",
         description=(
-            "controllers.yaml path. Empty -> <robot_package>/config/controllers.yaml"
+            "controllers.yaml path. Empty -> the generated one next to config_dir, "
+            "else <robot_package>/config/controllers.yaml"
         ),
     )
 
@@ -409,6 +427,7 @@ def generate_launch_description():
                 use_mock_hardware,
                 " controller_config:=",
                 controllers_yaml,
+                LaunchConfiguration("generated_xacro_args", default=""),
             ]
         ),
         value_type=str,
