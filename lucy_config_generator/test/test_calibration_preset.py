@@ -57,6 +57,7 @@ _JAW_ACTUATOR = {
     "limit_min": 0.0,
     "limit_max": 2.0,
     "offset": 1.0,
+    "default": 1.0,
     "direction": 1,
     "scale": 1,
 }
@@ -106,6 +107,16 @@ def test_generated_limit_mismatches_flags_a_wrong_value():
     )
     problems = generated_limit_mismatches(xacro, {"actuators": [_JAW_ACTUATOR]})
     assert problems == ["Jaw: offset is 5, expected 1"]
+
+
+def test_uncalibrated_actuators_have_no_limits_to_check():
+    actuator = {k: v for k, v in _JAW_ACTUATOR.items() if k != "offset"}
+    for key in ("limit_min", "limit_max", "default"):
+        actuator.pop(key)
+    assert urdf_limits_from_config({"actuators": [actuator]}) == {}
+    assert (
+        generated_limit_mismatches("<robot></robot>", {"actuators": [actuator]}) == []
+    )
 
 
 def test_generated_limit_mismatches_skips_actuators_with_no_urdf_joint():

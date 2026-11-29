@@ -12,6 +12,7 @@ from lucy_config_generator.calibration import apply_updates
 from lucy_config_generator.calibration import apply_urdf_limits
 from lucy_config_generator.calibration import CalibrationError
 import pytest
+import yaml
 
 _YAML = """\
 actuators:
@@ -49,9 +50,40 @@ def test_apply_updates_refuses_an_unknown_entry_id():
         apply_updates(_YAML, {"missing": {"offset": 1.0}})
 
 
-def test_apply_updates_refuses_a_key_not_present_exactly_once():
-    with pytest.raises(CalibrationError, match='expected one "bogus:" line'):
-        apply_updates(_YAML, {"rotation": {"bogus": 1.0}})
+def test_apply_updates_refuses_a_key_present_twice():
+    twice = _YAML.replace(
+        "    default: 0.0\n  - id: pitch",
+        "    default: 0.0\n    default: 0.0\n  - id: pitch",
+    )
+    with pytest.raises(CalibrationError, match='expected one "default:" line'):
+        apply_updates(twice, {"rotation": {"default": 1.0}})
+
+
+def test_apply_updates_adds_limits_the_definition_lacks():
+    definition = """\
+actuators:
+  - id: rotation
+    urdf_joint: Rotation
+    pins: {servo: 1}
+  - id: pitch
+    urdf_joint: Pitch
+sensors: []
+"""
+    out = apply_updates(definition, {"rotation": {"offset": 0.5, "limit_min": -1.0}})
+    assert (
+        out
+        == """\
+actuators:
+  - id: rotation
+    urdf_joint: Rotation
+    pins: {servo: 1}
+    offset: 0.5
+    limit_min: -1
+  - id: pitch
+    urdf_joint: Pitch
+sensors: []
+"""
+    )
 
 
 def test_apply_urdf_limits_rewrites_lower_and_upper():
@@ -113,3 +145,12 @@ actuators:
     calibration = {"rotation": {"id": 1, "range_min": 1024, "range_max": 3072}}
     text, _limits, _warnings = apply_to_file(path, calibration)
     assert "- id: rotation" in text
+
+
+def test_a_key_is_inserted_into_an_entry_after_a_blank_line():
+    text = "actuators:\n\n  - id: a\n    direction: 1\n\n  - id: b\n    direction: 1\n"
+    out = apply_updates(text, {"a": {"offset": 1.5}, "b": {"offset": 2.5}})
+    assert yaml.safe_load(out)["actuators"] == [
+        {"id": "a", "direction": 1, "offset": 1.5},
+        {"id": "b", "direction": 1, "offset": 2.5},
+    ]
