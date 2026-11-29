@@ -2,8 +2,8 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from lucy_config_generator.data_dir import generated_dir_for
+from lucy_control_supervisor.calibration_status import uncalibrated_actuators
 from lucy_control_supervisor.supervisor_node import ControlSupervisorNode
-from lucy_control_supervisor.supervisor_node import uncalibrated_actuators
 import pytest
 
 
@@ -58,7 +58,7 @@ def test_the_cache_is_refreshed_when_the_package_is_known(
 ):
     calls = []
     monkeypatch.setattr(
-        "lucy_control_supervisor.supervisor_node.ensure_generated",
+        "lucy_control_supervisor.stack_params.ensure_generated",
         lambda config_dir, root: calls.append((config_dir, root)),
     )
     ControlSupervisorNode._cfg(_node(tmp_path, str(hardware)))

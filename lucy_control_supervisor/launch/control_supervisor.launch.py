@@ -27,6 +27,8 @@ def generate_launch_description():
             DeclareLaunchArgument("config_dir", default_value=""),
             DeclareLaunchArgument("package_root", default_value=""),
             DeclareLaunchArgument("bridge_when_uncalibrated", default_value="false"),
+            DeclareLaunchArgument("auto_recover", default_value="false"),
+            DeclareLaunchArgument("auto_recover_max", default_value="3"),
             Node(
                 package="lucy_control_supervisor",
                 executable="control_supervisor_node",
@@ -47,6 +49,8 @@ def generate_launch_description():
                         "bridge_when_uncalibrated": LaunchConfiguration(
                             "bridge_when_uncalibrated"
                         ),
+                        "auto_recover": LaunchConfiguration("auto_recover"),
+                        "auto_recover_max": LaunchConfiguration("auto_recover_max"),
                     }
                 ],
             ),
