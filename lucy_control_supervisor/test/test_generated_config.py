@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 from lucy_config_generator.data_dir import generated_dir_for
 from lucy_control_supervisor.supervisor_node import ControlSupervisorNode
+from lucy_control_supervisor.supervisor_node import uncalibrated_actuators
 import pytest
 
 
@@ -52,6 +53,20 @@ def test_a_config_dir_runs_the_stack_on_the_cache(tmp_path, hardware):
     )
 
 
+def test_the_cache_is_refreshed_when_the_package_is_known(
+    tmp_path, hardware, monkeypatch
+):
+    calls = []
+    monkeypatch.setattr(
+        "lucy_control_supervisor.supervisor_node.ensure_generated",
+        lambda config_dir, root: calls.append((config_dir, root)),
+    )
+    ControlSupervisorNode._cfg(_node(tmp_path, str(hardware)))
+    assert calls == []
+    ControlSupervisorNode._cfg(_node(tmp_path, str(hardware), str(tmp_path / "pkg")))
+    assert calls == [(hardware, tmp_path / "pkg")]
+
+
 def test_config_dir_falls_back_to_the_environment(tmp_path, hardware, monkeypatch):
     monkeypatch.setenv("LUCY_CONFIG_DIR", str(hardware))
     assert ControlSupervisorNode._cfg(_node(tmp_path, "")).config_dir == hardware
@@ -62,3 +77,16 @@ def test_no_config_dir_keeps_the_package_files(tmp_path, hardware):
     assert cfg.config_dir is None
     assert cfg.controllers_yaml == tmp_path / "package" / "controllers.yaml"
     assert cfg.generated_xacro_args == ()
+
+
+def test_uncalibrated_actuators_are_read_from_active_yaml(tmp_path, hardware):
+    active = hardware / "active.yaml"
+    active.write_text(
+        "actuators:\n"
+        "  - {id: a, offset: 0, limit_min: -1, limit_max: 1, default: 0}\n"
+        "  - {id: b}\n"
+        "  - {id: c, enabled: false}\n",
+        encoding="utf-8",
+    )
+    assert uncalibrated_actuators(hardware) == ["b"]
+    assert uncalibrated_actuators(None) == []

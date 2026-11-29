@@ -21,8 +21,10 @@ import time
 from typing import List
 
 from lucy_config_generator.data_dir import CONFIG_DIR_ENV
+from lucy_config_generator.ensure import ensure_generated
 from lucy_config_generator.stack_inputs import config_dir_or_env
 from lucy_config_generator.stack_inputs import stack_inputs
+from lucy_config_generator.uncalibrated import missing_physical_limits
 from lucy_control_supervisor.bridges import bridge_executable
 from lucy_control_supervisor.bridges import BRIDGE_EXECUTABLES
 from lucy_control_supervisor.bridges import bridge_processes
@@ -60,6 +62,16 @@ def _control_ready_file() -> Path:
         return Path(override)
     uid = getattr(os, "getuid", lambda: 0)()
     return Path(tempfile.gettempdir()) / f"lucy_control_ready.{uid}"
+
+
+def uncalibrated_actuators(config_dir: Path | None) -> list[str]:
+    if config_dir is None:
+        return []
+    try:
+        data = yaml.safe_load((config_dir / "active.yaml").read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        return []
+    return missing_physical_limits(data) if isinstance(data, dict) else []
 
 
 def node_argv(package: str, executable: str) -> list[str]:
@@ -108,6 +120,8 @@ class _StackConfig:
     ros2_control_file: str
     config_dir: Path | None = None
     generated_xacro_args: tuple[str, ...] = ()
+    package_root: Path | None = None
+    bridge_when_uncalibrated: bool = False
 
 
 class ControlSupervisorNode(Node):
@@ -138,6 +152,8 @@ class ControlSupervisorNode(Node):
         self.declare_parameter("autostart", True)
         self.declare_parameter("ros2_control_file", "inmoov_ros2_control.xacro")
         self.declare_parameter("config_dir", "")
+        self.declare_parameter("package_root", "")
+        self.declare_parameter("bridge_when_uncalibrated", False)
 
         self._children: List[_ManagedProc] = []
         self._restart_lock = False
@@ -175,6 +191,10 @@ class ControlSupervisorNode(Node):
 
     def _cfg(self) -> _StackConfig:
         config_dir = config_dir_or_env(self.get_parameter("config_dir").value)
+        root = str(self.get_parameter("package_root").value).strip()
+        package_root = Path(root).resolve() if root else None
+        if config_dir is not None and package_root is not None:
+            ensure_generated(config_dir, package_root)
         inputs = stack_inputs(
             config_dir,
             Path(self.get_parameter("controllers_yaml").value).resolve(),
@@ -193,6 +213,10 @@ class ControlSupervisorNode(Node):
             ros2_control_file=inputs.ros2_control_file,
             config_dir=config_dir,
             generated_xacro_args=inputs.xacro_args,
+            package_root=package_root,
+            bridge_when_uncalibrated=bool(
+                self.get_parameter("bridge_when_uncalibrated").value
+            ),
         )
 
     def _xacro_cmd(self, cfg: _StackConfig) -> list[str]:
@@ -560,8 +584,6 @@ class ControlSupervisorNode(Node):
         self._restart_lock = True
         try:
             cfg = self._cfg()
-            # config_pipeline_node generates the ros2_control xacro, so these can
-            # legitimately not exist yet; waiting replaces a guessed launch delay.
             inputs = (cfg.urdf_path, cfg.base_path, cfg.controllers_yaml)
             self._wait_for(
                 lambda: all(p.exists() for p in inputs), self.READY_TIMEOUT_S
@@ -586,6 +608,13 @@ class ControlSupervisorNode(Node):
             if not cfg.gazebo_only:
                 self._start_rsp(cfg, urdf_xml)
                 if not cfg.use_gazebo_sim:
+                    missing = (
+                        []
+                        if cfg.use_mock_hardware
+                        else uncalibrated_actuators(cfg.config_dir)
+                    )
+                    if missing:
+                        return True, self._hold_uncalibrated(cfg, urdf_xml, missing)
                     self._start_cm(cfg)
                     if not cfg.use_mock_hardware:
                         self._start_bridges(cfg, urdf_xml)
@@ -602,6 +631,22 @@ class ControlSupervisorNode(Node):
             return False, str(e)
         finally:
             self._restart_lock = False
+
+    def _hold_uncalibrated(
+        self, cfg: _StackConfig, urdf_xml: str, missing: list[str]
+    ) -> str:
+        head = (
+            "calibration requise: no physical limits for "
+            + ", ".join(missing)
+            + "; ros2_control stays off until a calibrated preset is activated"
+        )
+        if cfg.bridge_when_uncalibrated:
+            self._start_bridges(cfg, urdf_xml)
+            head += " (bridge started, torque off, for the calibration wizard)"
+        else:
+            head += " (enter the limits in the panel's editor)"
+        self.get_logger().warning(head)
+        return head
 
     def _on_restart(
         self, _request: Trigger.Request, response: Trigger.Response

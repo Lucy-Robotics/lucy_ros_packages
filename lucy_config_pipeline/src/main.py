@@ -3,14 +3,13 @@ from __future__ import annotations
 from pathlib import Path
 
 from ament_index_python.packages import get_package_share_directory
-from lucy_config_generator.generated_files import active_generated_files
+from lucy_config_generator.robot_paths import robot_description_paths
 from lucy_config_generator.seeding import prepare_config_dir
 import rclpy
 
 from .config_store import ConfigStore
 from .pipeline.action_server import PipelineActionServer
 from .pipeline.models import PipelinePaths
-from .robot_paths import resolve_robot_description_paths
 from .services.config_services_node import ConfigServicesNode
 
 
@@ -38,20 +37,13 @@ def _resolve_paths(robot_package: str, config_dir: str) -> PipelinePaths:
     share_dir = Path(get_package_share_directory(robot_package))
     robot_root = _infer_robot_source_root(robot_package, share_dir)
 
-    cfg_dir = prepare_config_dir(
-        robot_package, robot_root / "config" / "hardware", config_dir
-    )
-    names = active_generated_files(cfg_dir)
-    urdf_xacro, base_path, controller_config = resolve_robot_description_paths(
-        robot_root,
-        controllers_basename=names["controllers_yaml"],
-    )
+    cfg_dir = prepare_config_dir(robot_package, robot_root, config_dir)
+    urdf_xacro, base_path = robot_description_paths(robot_root)
 
     return PipelinePaths(
         config_dir=cfg_dir,
         urdf_xacro=urdf_xacro,
         base_path=base_path,
-        controller_config=controller_config,
         robot_root=robot_root,
         workspace_src=_find_workspace_src(robot_root),
     )
@@ -84,7 +76,6 @@ def main() -> None:
         config_store=store,
         urdf_xacro=paths.urdf_xacro,
         base_path=paths.base_path,
-        controller_config=paths.controller_config,
     )
     action_node = PipelineActionServer(paths=paths, config_store=store)
 

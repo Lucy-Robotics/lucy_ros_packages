@@ -7,7 +7,11 @@ import tempfile
 from typing import Callable
 
 from lucy_config_generator.calibration import generated_limit_mismatches
+from lucy_config_generator.ensure import ensure_generated
+from lucy_config_generator.generated_files import JOINT_LIMITS_FILE
 from lucy_config_generator.schema import resolve_generated_files
+from lucy_config_generator.uncalibrated import require_firmware_limits
+from lucy_config_generator.uncalibrated import UncalibratedError
 from lucy_msgs.action import ConfigurePipeline
 from std_srvs.srv import Trigger
 
@@ -18,9 +22,6 @@ from .flash import flash_usb_wait_seconds
 from .flash import run_flash_phase
 from .generate_phase import generate_to_dir
 from .generate_phase import install_firmware_outputs
-from .generate_phase import install_ros2_control_outputs
-from .generate_phase import restore_urdf_limits
-from .generate_phase import sync_urdf_limits
 from .models import PipelinePaths
 from .selection import all_selected_serials_empty
 from .selection import board_build_plan
@@ -105,7 +106,6 @@ def run_execute(
     result.boards_flashed = []
     result.errors = []
     mega_flash_locks = ExitStack()
-    urdf_before: str | None = None
 
     try:
         goal = goal_handle.request
@@ -118,17 +118,12 @@ def run_execute(
         )
         data = validate_schema(config_yaml)
 
-        if not goal.dry_run:
-            urdf_before = sync_urdf_limits(store, paths, data)
-
-        for path in (paths.urdf_xacro, paths.base_path, paths.controller_config):
+        for path in (paths.urdf_xacro, paths.base_path):
             if not path.exists():
                 raise FileNotFoundError(path)
 
         feedback(goal_handle, phase="validate", progress=0.6, detail="urdf cross-check")
-        report = urdf_crosscheck(
-            data, paths.urdf_xacro, paths.base_path, paths.controller_config
-        )
+        report = urdf_crosscheck(data, paths.urdf_xacro, paths.base_path)
         if report.errors:
             result.errors.extend(format_error_lines(report.errors))
             result.message = "validation failed"
@@ -137,6 +132,17 @@ def run_execute(
 
         boards = select_boards_to_process(data, list(goal.boards_to_flash))
         boards_set = set(boards) if boards else None
+
+        if not goal.simulation_only:
+            try:
+                require_firmware_limits(
+                    data, sorted(boards_set or (data.get("boards") or {}))
+                )
+            except UncalibratedError as exc:
+                result.errors.extend(format_error_lines([str(exc)]))
+                result.message = "calibration requise"
+                goal_handle.abort()
+                return result
 
         with tempfile.TemporaryDirectory(prefix="lucy_config_pipeline_") as tmp:
             out_dir = Path(tmp)
@@ -162,7 +168,7 @@ def run_execute(
                 simulation_only=goal.simulation_only,
             )
             if (
-                urdf_before is not None
+                (out_dir / JOINT_LIMITS_FILE).is_file()
                 and "calibration" in data
                 and not goal.simulation_only
             ):
@@ -182,11 +188,9 @@ def run_execute(
                     goal_handle,
                     phase="generate",
                     progress=0.5,
-                    detail="installing ros2_control outputs",
+                    detail="updating ~/.cache/lucy from active.yaml",
                 )
-                install_ros2_control_outputs(paths, out_dir, data)
-                # Generated files now match the URDF, so it must not be rolled back alone.
-                urdf_before = None
+                ensure_generated(paths.config_dir, paths.robot_root)
 
             if not goal.simulation_only:
                 feedback(
@@ -228,6 +232,7 @@ def run_execute(
                 data=data,
                 selected_boards=boards,
                 workspace_src=paths.workspace_src,
+                artifact_dir=paths.firmware_dir,
                 timeout_seconds=build_timeout_seconds,
                 feedback=lambda **kwargs: feedback(goal_handle, **kwargs),
                 log_error=log_error,
@@ -266,6 +271,7 @@ def run_execute(
                 selected_boards=boards,
                 boards_built_ok=built_ok,
                 workspace_src=paths.workspace_src,
+                artifact_dir=paths.firmware_dir,
                 picotool_timeout_seconds=flash_picotool_timeout_seconds(),
                 usb_wait_seconds=flash_usb_wait_seconds(),
                 uptime_wait_seconds=flash_uptime_wait_seconds(),
@@ -317,8 +323,6 @@ def run_execute(
         return result
     finally:
         mega_flash_locks.close()
-        if urdf_before is not None and not result.success:
-            restore_urdf_limits(paths, urdf_before)
 
 
 def _build_failed_lines(build_failed_boards: list[str]) -> list[str]:

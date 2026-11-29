@@ -34,11 +34,10 @@ def urdf_crosscheck(
     data: dict[str, Any],
     urdf_xacro: Path,
     base_path: Path,
-    controller_config: Path,
 ) -> ValidationReport:
     errors: list[str] = []
     warnings: list[str] = []
-    joints = urdf_joint_names(urdf_xacro, base_path, controller_config)
+    joints = urdf_joint_names(urdf_xacro, base_path)
 
     actuated = set()
     for a in data.get("actuators", []):
