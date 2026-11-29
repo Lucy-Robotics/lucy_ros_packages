@@ -4,19 +4,32 @@ from pathlib import Path
 import subprocess
 from types import SimpleNamespace
 
-from lucy_control_supervisor import supervisor_node as sn
+from lucy_control_supervisor import controller_spawner
+from lucy_control_supervisor import stack_steps
+from lucy_control_supervisor.stack_steps import StackRunner
 from lucy_control_supervisor.supervisor_node import ControlSupervisorNode
 import pytest
 
 
-def _node(tmp_path: Path, children):
+def _quiet():
+    return SimpleNamespace(
+        info=lambda *_: None,
+        warning=print,
+        error=print,
+        debug=lambda *_: None,
+    )
+
+
+def _node(tmp_path: Path, children, **runner_kw):
     marker = tmp_path / "ready"
+    runner = StackRunner(_quiet(), **runner_kw)
+    runner.children.extend(children)
+    runner.SPAWNER_TIMEOUT_S = 10.0
+    runner.SPAWNER_PER_CONTROLLER_S = 5.0
     node = SimpleNamespace(
-        _children=children,
+        _runner=runner,
         CONTROL_READY_FILE=marker,
-        SPAWNER_TIMEOUT_S=10.0,
-        SPAWNER_PER_CONTROLLER_S=5.0,
-        get_logger=lambda: SimpleNamespace(info=lambda *_: None, warning=print),
+        get_logger=_quiet,
         _bind_torque_controllers=lambda cfg: None,
         _publish_torque_after_match=lambda: None,
     )
@@ -42,25 +55,32 @@ def test_marker_is_a_noop_without_cm(tmp_path):
     assert not marker.exists()
 
 
-def _spawn(node, monkeypatch, names, returncode):
+def _spawn(tmp_path, monkeypatch, names, returncode, children, bound=None, marker=None):
     calls = []
 
     def run(cmd, **kw):
         calls.append((cmd, kw))
         return subprocess.CompletedProcess(cmd, returncode, "", "boom")
 
-    monkeypatch.setattr(sn.subprocess, "run", run)
-    monkeypatch.setattr(sn, "node_argv", lambda p, e: [e])
-    monkeypatch.setattr(sn, "controllers_to_spawn", lambda *a, **k: names)
+    node, _ = _node(tmp_path, children, run=run)
+    if marker is not None:
+        node.CONTROL_READY_FILE = marker
+    marker = node.CONTROL_READY_FILE
+    if bound is not None:
+        node._bind_torque_controllers = bound.append
+    monkeypatch.setattr(stack_steps, "node_argv", lambda p, e: [e])
+    monkeypatch.setattr(controller_spawner, "node_argv", lambda p, e: [e])
+    monkeypatch.setattr(
+        controller_spawner, "controllers_to_spawn", lambda *a, **k: names
+    )
     cfg = SimpleNamespace(controllers_yaml="x", use_gazebo_sim=False)
     ControlSupervisorNode._spawn_controllers(node, cfg)
-    return calls
+    return node, marker, calls
 
 
 def test_one_spawner_for_all_controllers_then_marker(tmp_path, monkeypatch):
-    node, marker = _node(tmp_path, [_child("cm", 99)])
     names = ["joint_state_broadcaster", "a", "b"]
-    calls = _spawn(node, monkeypatch, names, 0)
+    _, marker, calls = _spawn(tmp_path, monkeypatch, names, 0, [_child("cm", 99)])
     assert len(calls) == 1
     cmd, kw = calls[0]
     assert cmd[1:4] == names
@@ -69,38 +89,49 @@ def test_one_spawner_for_all_controllers_then_marker(tmp_path, monkeypatch):
 
 
 def test_failed_spawner_raises_and_writes_no_marker(tmp_path, monkeypatch):
-    node, marker = _node(tmp_path, [_child("cm", 99)])
+    marker = tmp_path / "ready"
     with pytest.raises(RuntimeError, match="boom"):
-        _spawn(node, monkeypatch, ["x", "y"], 1)
+        _spawn(tmp_path, monkeypatch, ["x", "y"], 1, [_child("cm", 99)])
     assert not marker.exists()
 
 
 def test_unwritable_marker_does_not_stop_torque_binding(tmp_path, monkeypatch):
-    node, _ = _node(tmp_path, [_child("cm", 99)])
-    node.CONTROL_READY_FILE = tmp_path / "missing" / "ready"
     bound = []
-    node._bind_torque_controllers = bound.append
-    _spawn(node, monkeypatch, ["a"], 0)
+    missing = tmp_path / "missing" / "ready"
+    node, _, _ = _spawn(
+        tmp_path, monkeypatch, ["a"], 0, [_child("cm", 99)], bound, marker=missing
+    )
     assert len(bound) == 1
-    assert not node.CONTROL_READY_FILE.exists()
+    assert not missing.exists()
+
+
+class _Graph:
+    def __init__(self, answers):
+        self.answers = answers
+
+    def get_service_names_and_types(self):
+        if self.answers:
+            return [("/controller_manager/list_controllers", ["x"])]
+        return []
 
 
 def _start_cm(tmp_path, monkeypatch, answers):
-    node, marker = _node(tmp_path, [])
     warnings = []
-    node.get_logger = lambda: SimpleNamespace(warning=warnings.append)
-    node.READY_TIMEOUT_S = 3.0
-    node._service_available = lambda name: name.endswith("/list_controllers")
-
-    def track(name, popen, kind):
-        node._children.append(SimpleNamespace(kind=kind, popen=popen))
-
-    node._track = track
-    node._wait_for = lambda pred, timeout: answers and pred()
-    monkeypatch.setattr(sn, "node_argv", lambda p, e: [e])
-    monkeypatch.setattr(
-        sn.subprocess, "Popen", lambda cmd, **kw: SimpleNamespace(pid=555)
+    graph = _Graph(answers)
+    node, marker = _node(
+        tmp_path,
+        [],
+        popen=lambda cmd, **kw: SimpleNamespace(pid=555, stdout=None),
+        graph=graph,
     )
+    node.get_logger = lambda: SimpleNamespace(warning=warnings.append)
+    node.READY_TIMEOUT_S = 0.2
+    node._wait_for = lambda pred, timeout: ControlSupervisorNode._wait_for(
+        node, pred, timeout
+    )
+    monkeypatch.setattr(stack_steps, "node_argv", lambda p, e: [e])
+    monkeypatch.setattr(controller_spawner, "node_argv", lambda p, e: [e])
+    monkeypatch.setattr(StackRunner, "pump", lambda self, child: None)
     ControlSupervisorNode._start_cm(node, SimpleNamespace(controllers_yaml="x"))
     return marker, warnings
 
