@@ -70,7 +70,7 @@ def write_joint_limits(
         path.unlink(missing_ok=True)
         return []
     atomic_write_text(path, joint_limits_text(stock, data))
-    return [f"joint_limits_file:={path}"]
+    return [f"joint_limits_file:={path.as_posix()}"]
 
 
 def _input_files(package_root: Path, base_path: Path) -> list[Path]:
