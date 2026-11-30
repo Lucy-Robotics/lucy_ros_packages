@@ -35,3 +35,25 @@ def test_write_state_uses_os_replace(tmp_path, monkeypatch):
 
 def test_write_state_survives_a_missing_directory(tmp_path):
     assert not state_file.write_state(tmp_path / "nope" / "state", {"a": 1})
+
+
+def test_write_state_drops_its_temp_file_when_the_payload_is_not_json(tmp_path):
+    assert not state_file.write_state(tmp_path / "state", {"bad": object()})
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_write_state_survives_a_temp_file_it_cannot_remove(tmp_path, monkeypatch):
+    monkeypatch.setattr(state_file.os, "unlink", lambda p: _oserror())
+    assert not state_file.write_state(tmp_path / "state", {"bad": object()})
+
+
+def _oserror():
+    raise OSError("busy")
+
+
+def test_remove_state_deletes_the_file_and_ignores_a_missing_one(tmp_path):
+    path = tmp_path / "state"
+    state_file.write_state(path, {})
+    state_file.remove_state(path)
+    state_file.remove_state(path)
+    assert not path.exists()
