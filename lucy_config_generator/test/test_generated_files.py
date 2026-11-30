@@ -4,9 +4,12 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+from pathlib import PureWindowsPath
 
 from lucy_config_generator.data_dir import generated_dir_for
 from lucy_config_generator.generated_files import generated_files
+from lucy_config_generator.generated_files import GeneratedFiles
 
 
 def test_generated_files_point_into_the_cache(monkeypatch, tmp_path):
@@ -39,5 +42,15 @@ def test_generated_files_use_the_active_preset_names(monkeypatch, tmp_path):
     assert files.controllers_yaml == out / "arm_controllers.yaml"
     assert files.xacro_args() == [
         f"ros2_control_dir:={out}",
-        f"joint_limits_file:={out / 'joint_limits.yaml'}",
+        f"joint_limits_file:={(out / 'joint_limits.yaml').as_posix()}",
     ]
+
+
+def test_joint_limits_arg_has_no_backslash_for_the_xacro_python_expression():
+    files = GeneratedFiles(
+        ros2_control_dir=Path("out"),
+        ros2_control_file="x.xacro",
+        controllers_yaml=Path("out/c.yaml"),
+        joint_limits=PureWindowsPath(r"C:\Users\lucy\joint_limits.yaml"),
+    )
+    assert files.xacro_args()[1] == "joint_limits_file:=C:/Users/lucy/joint_limits.yaml"

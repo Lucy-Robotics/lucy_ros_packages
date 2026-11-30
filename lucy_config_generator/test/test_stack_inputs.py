@@ -59,4 +59,5 @@ def test_generated_limits_are_passed_on(monkeypatch, hardware, tmp_path):
     out.mkdir(parents=True)
     (out / "joint_limits.yaml").write_text("x\n", encoding="utf-8")
     inputs = stack_inputs(hardware, PACKAGE_CONTROLLERS, "")
-    assert f"joint_limits_file:={out / 'joint_limits.yaml'}" in inputs.xacro_mappings()
+    limits = (out / "joint_limits.yaml").as_posix()
+    assert f"joint_limits_file:={limits}" in inputs.xacro_mappings()

@@ -42,7 +42,7 @@ class GeneratedFiles:
     def xacro_args(self) -> list[str]:
         args = [f"ros2_control_dir:={self.ros2_control_dir}"]
         if self.joint_limits is not None:
-            args.append(f"joint_limits_file:={self.joint_limits}")
+            args.append(f"joint_limits_file:={self.joint_limits.as_posix()}")
         return args
 
 
