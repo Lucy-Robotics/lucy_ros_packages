@@ -5,20 +5,18 @@
 
 from __future__ import annotations
 
-from contextlib import contextmanager
-import fcntl
 import hashlib
 import os
 from pathlib import Path
 import tempfile
 from typing import Any
-from typing import Iterator
 
 import yaml
 
 from .atomic_write import atomic_write_text
 from .calibration.preset import urdf_limits_from_config
 from .data_dir import generated_dir_for
+from .file_lock import locked_dir
 from .generate import generate
 from .generate import load_hardware_yaml
 from .generated_files import generated_files
@@ -100,17 +98,6 @@ def _expected_outputs(out_dir: Path, names: dict[str, str]) -> list[Path]:
     ]
 
 
-@contextmanager
-def _locked(out_dir: Path) -> Iterator[None]:
-    out_dir.mkdir(parents=True, exist_ok=True)
-    with open(out_dir / ".lock", "w", encoding="utf-8") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            fcntl.flock(lock, fcntl.LOCK_UN)
-
-
 def ensure_generated(config_dir: Path, package_root: Path) -> GeneratedFiles:
     active = config_dir / "active.yaml"
     active_text = active.read_text(encoding="utf-8")
@@ -120,7 +107,7 @@ def ensure_generated(config_dir: Path, package_root: Path) -> GeneratedFiles:
     stamp = generation_stamp(active_text, package_root, base_path)
     names = resolve_generated_files(data)
 
-    with _locked(out_dir):
+    with locked_dir(out_dir):
         stamp_file = out_dir / STAMP_FILE
         current = (
             stamp_file.read_text(encoding="utf-8").strip()
