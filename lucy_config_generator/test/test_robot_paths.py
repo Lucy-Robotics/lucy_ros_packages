@@ -38,4 +38,5 @@ def test_missing_launch_defaults_fall_back_to_none(tmp_path):
 
 def test_relative_paths_resolve_under_the_robot_root(tmp_path):
     assert resolve_under_robot_root(tmp_path, "a/../b") == (tmp_path / "b").resolve()
-    assert resolve_under_robot_root(tmp_path, "/opt/x") == Path("/opt/x")
+    elsewhere = tmp_path.parent / "elsewhere"
+    assert resolve_under_robot_root(tmp_path, str(elsewhere)) == elsewhere.resolve()
