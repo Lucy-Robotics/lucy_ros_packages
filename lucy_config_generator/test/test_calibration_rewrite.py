@@ -154,3 +154,17 @@ def test_a_key_is_inserted_into_an_entry_after_a_blank_line():
         {"id": "a", "direction": 1, "offset": 1.5},
         {"id": "b", "direction": 1, "offset": 2.5},
     ]
+
+
+def test_a_key_is_added_to_an_entry_that_has_no_fields_yet():
+    text = "actuators:\n  - id: a\nsensors: []\n"
+    out = apply_updates(text, {"a": {"offset": 1.5}})
+    assert out == "actuators:\n  - id: a\n    offset: 1.5\nsensors: []\n"
+
+
+def test_a_key_is_added_to_a_last_entry_without_a_trailing_newline():
+    text = "actuators:\n  - id: a\n    direction: 1"
+    out = apply_updates(text, {"a": {"offset": 2.0}})
+    assert yaml.safe_load(out)["actuators"] == [
+        {"id": "a", "direction": 1, "offset": 2.0}
+    ]
