@@ -1,4 +1,8 @@
-"""Resolve robot package paths from ``config/control.launch.yaml`` when present."""
+# Copyright 2026 Lucy Robotics Team
+#
+# SPDX-License-Identifier: GPL-3.0-only
+
+"""Where a robot package keeps its description, from ``config/control.launch.yaml``."""
 
 from __future__ import annotations
 
@@ -9,7 +13,7 @@ import yaml
 # Historical InMoov/Thais layout used when control.launch.yaml is absent.
 _DEFAULT_URDF_REL = "description/urdf/robot.urdf.xacro"
 _DEFAULT_BASE_REL = "description"
-_DEFAULT_CONTROLLERS_REL = "config/controllers.yaml"
+STOCK_LIMITS_REL = "config/hardware/urdf_limits_stock.yaml"
 
 
 def load_robot_launch_defaults(robot_root: Path) -> dict[str, str]:
@@ -24,7 +28,7 @@ def load_robot_launch_defaults(robot_root: Path) -> dict[str, str]:
     if not isinstance(data, dict):
         return {}
     out: dict[str, str] = {}
-    for key in ("urdf_path", "base_path", "controllers_yaml"):
+    for key in ("urdf_path", "base_path", "bridge"):
         value = data.get(key)
         if isinstance(value, str) and value.strip():
             out[key] = value.strip()
@@ -39,19 +43,8 @@ def resolve_under_robot_root(robot_root: Path, rel_or_abs: str) -> Path:
     return (robot_root / p).resolve()
 
 
-def resolve_robot_description_paths(
-    robot_root: Path,
-    *,
-    controllers_basename: str | None = None,
-) -> tuple[Path, Path, Path]:
-    """
-    Return ``(urdf_xacro, base_path, controllers_yaml)`` for a robot package.
-
-    Prefers ``config/control.launch.yaml``. Falls back to the historical
-    ``description/urdf/robot.urdf.xacro`` layout. When ``controllers_basename``
-    is set (from ``generated_files``), it overrides the controllers filename
-    while keeping the directory from the launch default / fallback.
-    """
+def robot_description_paths(robot_root: Path) -> tuple[Path, Path]:
+    """Return ``(urdf_xacro, base_path)`` for a robot package."""
     defaults = load_robot_launch_defaults(robot_root)
     urdf = resolve_under_robot_root(
         robot_root, defaults.get("urdf_path", _DEFAULT_URDF_REL)
@@ -59,8 +52,9 @@ def resolve_robot_description_paths(
     base = resolve_under_robot_root(
         robot_root, defaults.get("base_path", _DEFAULT_BASE_REL)
     )
-    controllers_rel = defaults.get("controllers_yaml", _DEFAULT_CONTROLLERS_REL)
-    if controllers_basename:
-        controllers_rel = str(Path(controllers_rel).with_name(controllers_basename))
-    controllers = resolve_under_robot_root(robot_root, controllers_rel)
-    return urdf, base, controllers
+    return urdf, base
+
+
+def stock_limits_file(robot_root: Path) -> Path:
+    """Return the URDF joint limits a robot falls back to without calibration."""
+    return robot_root / STOCK_LIMITS_REL

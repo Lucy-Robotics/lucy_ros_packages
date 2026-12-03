@@ -7,14 +7,11 @@ from pathlib import Path
 
 class ConfigStorePathsMixin:
     config_dir: Path
+    defaults_dir: Path
 
     @property
     def active_yaml(self) -> Path:
         return self.config_dir / "active.yaml"
-
-    @property
-    def active_meta_yaml(self) -> Path:
-        return self.config_dir / "active_meta.yaml"
 
     @property
     def named_dir(self) -> Path:
@@ -34,11 +31,7 @@ class ConfigStorePathsMixin:
 
     @property
     def calibration_profile_yaml(self) -> Path:
-        return self.config_dir / "calibration_profile.yaml"
-
-    @property
-    def stock_urdf_limits_yaml(self) -> Path:
-        return self.config_dir / "urdf_limits_stock.yaml"
+        return self.defaults_dir / "calibration_profile.yaml"
 
     def lerobot_json_path(self, config_name: str) -> Path:
         return self._named_path(config_name).with_suffix(".lerobot.json")

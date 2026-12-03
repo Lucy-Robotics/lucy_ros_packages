@@ -291,15 +291,15 @@ class ClientRegistryNode(Node):
 
 
 def main() -> None:  # pragma: no cover
-    from ..config_store import ConfigStore
     from ..main import _resolve_paths
+    from ..main import open_store
 
     rclpy.init()
     bootstrap = rclpy.create_node("lucy_client_registry_bootstrap")
     robot_package = bootstrap.declare_parameter("robot_package", "thais_urdf").value
     config_dir = bootstrap.declare_parameter("config_dir", "").value
     bootstrap.destroy_node()
-    store = ConfigStore(_resolve_paths(robot_package, config_dir).config_dir)
+    store = open_store(_resolve_paths(robot_package, config_dir))
     node = ClientRegistryNode(read_active_config=store.read_active_yaml)
     try:
         rclpy.spin(node)

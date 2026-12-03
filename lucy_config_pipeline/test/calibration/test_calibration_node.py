@@ -67,7 +67,9 @@ def node(monkeypatch, store, tmp_path):
     )
     monkeypatch.setattr(calibration_node, "FirmwareBackend", SlowFirmware)
     monkeypatch.setattr(calibration_node, "RegistryLock", AlwaysLock)
-    paths = SimpleNamespace(config_dir=store.config_dir)
+    paths = SimpleNamespace(
+        config_dir=store.config_dir, defaults_dir=store.defaults_dir
+    )
     monkeypatch.setattr(calibration_node, "_resolve_paths", lambda *_a: paths)
     rclpy.init()
     n = calibration_node.CalibrationNode()

@@ -36,7 +36,9 @@ def _inside(root: Path, relative: str, name: str) -> Path:
     return path
 
 
-def resolve_firmware_paths(data: dict, workspace_src: Path) -> FirmwarePaths:
+def resolve_firmware_paths(
+    data: dict, workspace_src: Path, artifact_dir: Path | None = None
+) -> FirmwarePaths:
     firmware = data.get("firmware", {})
     source_dir_raw = str(firmware.get("source_dir", "")).strip()
     if not source_dir_raw:
@@ -45,7 +47,9 @@ def resolve_firmware_paths(data: dict, workspace_src: Path) -> FirmwarePaths:
     build_dir_raw = str(firmware.get("build_dir", "")).strip() or "build"
     source_dir = _inside(workspace_src, source_dir_raw, "firmware.source_dir")
     build_dir = _inside(source_dir, build_dir_raw, "firmware.build_dir")
-    return FirmwarePaths(source_dir=source_dir, build_dir=build_dir)
+    return FirmwarePaths(
+        source_dir=source_dir, build_dir=build_dir, artifact_dir=artifact_dir
+    )
 
 
 def is_mega_board(board: dict) -> bool:
@@ -58,7 +62,8 @@ def mega_crate_dir(paths: FirmwarePaths) -> Path:
 
 
 def mega_artifact_dir(paths: FirmwarePaths) -> Path:
-    """Return where generated board tables and built ELFs go (in the gitignored target/)."""
+    if paths.artifact_dir is not None:
+        return paths.artifact_dir / "arduino_mega"
     return mega_crate_dir(paths) / "target" / "lucy"
 
 

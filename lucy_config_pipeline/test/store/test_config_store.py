@@ -56,6 +56,7 @@ def test_atomic_writes_leave_no_temp_files(tmp_path: Path):
 def test_activate_keeps_flashed_fields(tmp_path: Path):
     store = ConfigStore(tmp_path / "hardware")
     store.write_named_yaml("a", "version: 1\n")
+    store.activate("a")
     store.record_flashed_preset("a")
     flashed_at = store.get_flashed_at()
     store.activate("a")

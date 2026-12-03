@@ -17,11 +17,11 @@ The ros2_control xacro and `controllers.yaml` basenames are centralized in the h
 
 ```yaml
 generated_files:
-  ros2_control_xacro: inmoov_ros2_control.xacro   # written to description/ros2_control/
-  controllers_yaml: controllers.yaml              # written to config/
+  ros2_control_xacro: inmoov_ros2_control.xacro   # written to ~/.cache/lucy/robots/<pkg>/generated/
+  controllers_yaml: controllers.yaml              # same directory
 ```
 
-Values are **bare filenames** (no path separators); the directories are fixed by repo convention. `inmoov.urdf.xacro` reads the basename via its `ros2_control_file` xacro arg, and the launches/supervisor forward the same value so the running stack loads the file the pipeline just installed. Resolve them in code with `schema.resolve_generated_files(data)`.
+Values are **bare filenames** (no path separators); the directory is the robot's cache (`data_dir.generated_dir_for`), kept up to date by `ensure.ensure_generated()`. `inmoov.urdf.xacro` reads the basename via its `ros2_control_file` xacro arg, and the launches/supervisor forward the same value so the running stack loads the file the pipeline just installed. Resolve them in code with `schema.resolve_generated_files(data)`.
 
 ## CLI
 
@@ -30,10 +30,9 @@ source /opt/ros/jazzy/setup.bash
 source install/setup.bash
 
 generate_config \
-  --input src/thais_urdf/config/hardware/active.yaml \
+  --input ~/.local/share/lucy/robots/thais_urdf/hardware/active.yaml \
   --urdf src/thais_urdf/description/urdf/inmoov.urdf.xacro \
   --base-path src/thais_urdf/description \
-  --controller-config src/thais_urdf/config/controllers.yaml \
   --output-dir /tmp/gen_out \
   --targets all
 ```

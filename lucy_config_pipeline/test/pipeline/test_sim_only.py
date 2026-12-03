@@ -57,7 +57,6 @@ def pipeline_paths(tmp_path: Path) -> PipelinePaths:
         config_dir=robot_root / "config" / "hardware",
         urdf_xacro=urdf_xacro,
         base_path=robot_root / "description",
-        controller_config=robot_root / "config" / "controllers.yaml",
         robot_root=robot_root,
         workspace_src=tmp_path / "src",
     )
@@ -76,7 +75,6 @@ def test_simulation_only_skips_build_flash_and_calls_reload(
 
     store = MagicMock()
     store.get_active_name.return_value = "default"
-    store.read_stock_urdf_limits.return_value = ("", {})
 
     node = PipelineActionServer(paths=pipeline_paths, config_store=store)
     node._reload_client.wait_for_service = MagicMock(return_value=True)  # type: ignore
@@ -109,6 +107,7 @@ def test_simulation_only_skips_build_flash_and_calls_reload(
         patch("src.pipeline.execute.validate_schema", return_value=data),
         patch("src.pipeline.execute.urdf_crosscheck") as cross,
         patch("src.pipeline.generate_phase.generate") as gen,
+        patch("src.pipeline.execute.ensure_generated"),
         patch("src.pipeline.execute.run_build_phase") as build,
         patch("src.pipeline.execute.run_flash_phase") as flash,
     ):

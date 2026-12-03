@@ -25,7 +25,6 @@ def env(tmp_path: Path):
         config_store=ConfigStore(tmp_path / "hardware"),
         urdf_xacro=tmp_path / "missing.urdf.xacro",
         base_path=desc,
-        controller_config=tmp_path / "controllers.yaml",
     )
 
     def get(path: Path, quality: str):

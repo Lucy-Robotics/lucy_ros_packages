@@ -7,7 +7,7 @@ controller_manager on it.
 
 from pathlib import Path
 
-from lucy_control_supervisor.supervisor_node import node_argv
+from lucy_control_supervisor.node_exec import node_argv
 import pytest
 
 NODES = [

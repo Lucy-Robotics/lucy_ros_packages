@@ -24,6 +24,11 @@ def generate_launch_description():
             DeclareLaunchArgument(
                 "ros2_control_file", default_value="inmoov_ros2_control.xacro"
             ),
+            DeclareLaunchArgument("config_dir", default_value=""),
+            DeclareLaunchArgument("package_root", default_value=""),
+            DeclareLaunchArgument("bridge_when_uncalibrated", default_value="false"),
+            DeclareLaunchArgument("auto_recover", default_value="false"),
+            DeclareLaunchArgument("auto_recover_max", default_value="3"),
             Node(
                 package="lucy_control_supervisor",
                 executable="control_supervisor_node",
@@ -39,6 +44,13 @@ def generate_launch_description():
                         "gazebo_only": LaunchConfiguration("gazebo_only"),
                         "autostart": LaunchConfiguration("autostart"),
                         "ros2_control_file": LaunchConfiguration("ros2_control_file"),
+                        "config_dir": LaunchConfiguration("config_dir"),
+                        "package_root": LaunchConfiguration("package_root"),
+                        "bridge_when_uncalibrated": LaunchConfiguration(
+                            "bridge_when_uncalibrated"
+                        ),
+                        "auto_recover": LaunchConfiguration("auto_recover"),
+                        "auto_recover_max": LaunchConfiguration("auto_recover_max"),
                     }
                 ],
             ),
