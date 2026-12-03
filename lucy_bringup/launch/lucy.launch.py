@@ -23,8 +23,9 @@ combinations raise a ``RuntimeError`` naming the fix before anything starts.
 Arguments:
 ---------
 - ``mode`` (default ``mock``): ``mock`` runs ros2_control on mock hardware (no robot,
-  no simulator); ``sim`` runs the robot package in Gazebo through ``lucy_robot_bringup``; ``real`` drives the
-  physical robot through the host firmware its robot package names with ``bridge:`` in
+  no simulator); ``sim`` runs the robot package in Gazebo through
+  ``lucy_robot_bringup``; ``real`` drives the physical robot through the host firmware
+  its robot package names with ``bridge:`` in
   ``config/robot.yaml`` (fork the package to drive it another way): ``linux``
   drives USB-serial Feetech servos from the host (``lucy_embedded_firmware_linux``, one per
   ros2_control node); ``mcu_bridge`` relays to the microcontroller boards of the active
