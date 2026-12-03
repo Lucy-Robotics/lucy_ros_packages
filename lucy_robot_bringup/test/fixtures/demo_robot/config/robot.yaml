@@ -1,0 +1,12 @@
+version: 1
+urdf: description/urdf/robot.urdf.xacro
+gazebo_urdf: description/urdf/robot.gazebo.urdf.xacro
+base_path: description
+bridge: linux
+bridge_when_uncalibrated: true
+rviz_config: config/demo.rviz
+gazebo:
+  world: worlds/default.sdf
+  entity: demo
+  spawn_z: 0.25
+  plugin_dirs: [lib/mock_sensor]

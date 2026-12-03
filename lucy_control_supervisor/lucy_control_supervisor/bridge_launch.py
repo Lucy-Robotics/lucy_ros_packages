@@ -26,7 +26,7 @@ class BridgeLauncher:
                 "real hardware without a bridge: LUCY_BRIDGE is unset, so no host firmware "
                 "drives the robot. Set bridge: <"
                 + "|".join(BRIDGE_EXECUTABLES)
-                + "> in the robot package's config/control.launch.yaml"
+                + "> in the robot package's config/robot.yaml"
             )
             return
         if cfg.config_dir is None:

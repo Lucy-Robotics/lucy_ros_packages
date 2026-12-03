@@ -23,9 +23,10 @@ combinations raise a ``RuntimeError`` naming the fix before anything starts.
 Arguments:
 ---------
 - ``mode`` (default ``mock``): ``mock`` runs ros2_control on mock hardware (no robot,
-  no simulator); ``sim`` runs the robot package's Gazebo stack; ``real`` drives the
-  physical robot through the host firmware its robot package names with ``bridge:`` in
-  ``config/control.launch.yaml`` (fork the package to drive it another way): ``linux``
+  no simulator); ``sim`` runs the robot package in Gazebo through
+  ``lucy_robot_bringup``; ``real`` drives the physical robot through the host firmware
+  its robot package names with ``bridge:`` in
+  ``config/robot.yaml`` (fork the package to drive it another way): ``linux``
   drives USB-serial Feetech servos from the host (``lucy_embedded_firmware_linux``, one per
   ros2_control node); ``mcu_bridge`` relays to the microcontroller boards of the active
   hardware YAML (``lucy_embedded_firmware_mcu_bridge``, one per board).
@@ -50,7 +51,6 @@ Examples::
 
 from pathlib import Path
 
-from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.actions import GroupAction
@@ -70,10 +70,11 @@ from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
 from lucy_config_generator.ensure import ensure_generated
-from lucy_config_generator.robot_paths import load_robot_launch_defaults
-from lucy_config_generator.robot_paths import robot_description_paths
+from lucy_config_generator.robot_manifest import load_robot_manifest
 from lucy_config_generator.seeding import prepare_config_dir
 from lucy_config_generator.stack_inputs import StackInputs
+from lucy_robot_bringup.robot import default_robot_package
+from lucy_robot_bringup.robot import robot_root
 
 MODES = ("mock", "sim", "real")
 BRIDGES = ("linux", "mcu_bridge")
@@ -83,70 +84,16 @@ _TRUE = ("true", "1", "yes")
 _FALSE = ("false", "0", "no")
 
 
-def _infer_robot_source_root(robot_package: str, share_dir: str) -> Path:
-    """Prefer workspace src tree (pipeline writes) over install share."""
-    cwd_candidate = Path.cwd() / "src" / robot_package
-    if cwd_candidate.is_dir():
-        return cwd_candidate
-    share = Path(share_dir)
-    for parent in share.parents:
-        if parent.name == "install":
-            src_candidate = parent.parent / "src" / robot_package
-            if src_candidate.is_dir():
-                return src_candidate
-    return share
-
-
-def _discover_robot_packages():
-    """
-    List installed robot-description packages (launch/control.launch.py + description/).
-
-    Identifies URDF/robot packages via their shared
-    layout, so the bringup can auto-select when only one is present.
-    """
-    from ament_index_python.packages import get_packages_with_prefixes
-
-    found = []
-    for pkg, prefix in get_packages_with_prefixes().items():
-        share = Path(prefix) / "share" / pkg
-        if (share / "launch" / "control.launch.py").is_file() and (
-            share / "description"
-        ).is_dir():
-            found.append(pkg)
-    return sorted(found)
-
-
-def _default_robot_package():
-    """
-    Auto-pick the sole robot package; prefer inmoov_urdf when several are built.
-
-    Returns an empty string when none is discovered, leaving ``robot_package``
-    unset so ``_validate_lucy_launch`` can fail with a clear message instead of
-    silently assuming a package that is not installed.
-    """
-    pkgs = _discover_robot_packages()
-    if len(pkgs) == 1:
-        return pkgs[0]
-    if "inmoov_urdf" in pkgs:
-        return "inmoov_urdf"
-    if pkgs:
-        return pkgs[0]
-    return ""
-
-
 def _robot_root(robot_package: str) -> Path:
-    return _infer_robot_source_root(
-        robot_package, get_package_share_directory(robot_package)
-    )
+    return robot_root(robot_package)
 
 
 def _resolve_robot_paths(context):
     """
     Fill urdf_path / base_path / controllers_yaml from the selected robot_package.
 
-    Prefers ``config/control.launch.yaml`` in the robot package (relative paths
-    resolved against the package root). Falls back to the historical
-    ``description/urdf/inmoov.urdf.xacro`` layout when that file is absent.
+    Reads ``config/robot.yaml`` in the robot package: ``urdf`` for mock and real,
+    ``gazebo_urdf`` for sim, both resolved against the package root.
 
     Explicit ``urdf_path`` / ``base_path`` / ``controllers_yaml`` overrides
     (non-empty) are left untouched.
@@ -155,15 +102,18 @@ def _resolve_robot_paths(context):
     if not robot_package:
         # _validate_lucy_launch already raised; nothing to resolve.
         return []
-    robot_root = _robot_root(robot_package)
-    urdf_path, base_path = robot_description_paths(robot_root)
+    package_root = _robot_root(robot_package)
+    manifest = load_robot_manifest(package_root)
+    sim = LaunchConfiguration("mode").perform(context) == "sim"
+    urdf_path = manifest.gazebo_urdf if sim else manifest.urdf
+    base_path = manifest.base_path
 
     config_dir = prepare_config_dir(
         robot_package,
-        robot_root,
+        package_root,
         LaunchConfiguration("config_dir").perform(context),
     )
-    inputs = StackInputs.generated(ensure_generated(config_dir, robot_root))
+    inputs = StackInputs.generated(ensure_generated(config_dir, package_root))
 
     defaults = {
         "urdf_path": str(urdf_path),
@@ -209,7 +159,7 @@ def launch_settings(context) -> dict:
     if bridge_arg:
         raise RuntimeError(
             f"lucy.launch.py: bridge:={bridge_arg} is no longer an argument: the robot "
-            "package names its bridge in config/control.launch.yaml. Drop bridge:=."
+            "package names its bridge in config/robot.yaml. Drop bridge:=."
         )
     if _flag(context, "headless") and mode != "sim":
         raise RuntimeError(
@@ -223,18 +173,17 @@ def launch_settings(context) -> dict:
     if not robot_package:
         raise RuntimeError(
             "lucy.launch.py: no robot-description package found in the workspace "
-            "(expected one with launch/control.launch.py + description/, e.g. "
+            "(expected one with config/robot.yaml + description/, e.g. "
             "inmoov_urdf). Clone/build a robot package, or pass one "
             "explicitly with robot_package:=<pkg>."
         )
     bridge = ""
     if mode == "real":
-        declared = load_robot_launch_defaults(_robot_root(robot_package))
-        bridge = declared.get("bridge", "").lower()
+        bridge = load_robot_manifest(_robot_root(robot_package)).bridge
         if bridge not in BRIDGES:
             raise RuntimeError(
                 f"lucy.launch.py: mode:=real needs {robot_package}/config/"
-                "control.launch.yaml to name its bridge: linux (USB-serial servos "
+                "robot.yaml to name its bridge: linux (USB-serial servos "
                 "driven from this host) or mcu_bridge (microcontroller boards)"
                 + (f", not {bridge!r}." if bridge else ".")
             )
@@ -297,9 +246,10 @@ def generate_launch_description():
 
     robot_package_arg = DeclareLaunchArgument(
         "robot_package",
-        default_value=_default_robot_package(),
+        default_value=default_robot_package(),
         description=(
-            "Robot package: control.launch.py + config paths + RViz config + URDF. "
+            "Robot package declared by config/robot.yaml, launched through "
+            "lucy_robot_bringup. "
             "Defaults to the only installed robot package when just one is present, "
             "else inmoov_urdf."
         ),
@@ -336,8 +286,7 @@ def generate_launch_description():
         default_value="",
         description=(
             "Top-level robot xacro. Empty -> value from "
-            "<robot_package>/config/control.launch.yaml "
-            "(fallback: description/urdf/robot.urdf.xacro)"
+            "<robot_package>/config/robot.yaml: urdf, or gazebo_urdf in sim mode"
         ),
     )
     base_path_arg = DeclareLaunchArgument(
@@ -424,7 +373,7 @@ def generate_launch_description():
                     [
                         PathJoinSubstitution(
                             [
-                                FindPackageShare(LaunchConfiguration("robot_package")),
+                                FindPackageShare("lucy_robot_bringup"),
                                 "launch",
                                 "rviz.launch.py",
                             ]
@@ -432,6 +381,7 @@ def generate_launch_description():
                     ]
                 ),
                 launch_arguments=[
+                    ("robot_package", LaunchConfiguration("robot_package")),
                     ("use_sim_time", use_gazebo),
                 ],
             ),
@@ -446,7 +396,7 @@ def generate_launch_description():
                     [
                         PathJoinSubstitution(
                             [
-                                FindPackageShare(LaunchConfiguration("robot_package")),
+                                FindPackageShare("lucy_robot_bringup"),
                                 "launch",
                                 "gazebo.launch.py",
                             ]
@@ -454,6 +404,8 @@ def generate_launch_description():
                     ]
                 ),
                 launch_arguments=[
+                    ("robot_package", LaunchConfiguration("robot_package")),
+                    ("config_dir", LaunchConfiguration("config_dir")),
                     ("urdf_path", LaunchConfiguration("urdf_path")),
                     ("base_path", LaunchConfiguration("base_path")),
                     ("controllers_yaml", controllers_yaml),
@@ -471,7 +423,7 @@ def generate_launch_description():
                     [
                         PathJoinSubstitution(
                             [
-                                FindPackageShare(LaunchConfiguration("robot_package")),
+                                FindPackageShare("lucy_robot_bringup"),
                                 "launch",
                                 "control.launch.py",
                             ]
@@ -479,6 +431,8 @@ def generate_launch_description():
                     ]
                 ),
                 launch_arguments=[
+                    ("robot_package", LaunchConfiguration("robot_package")),
+                    ("config_dir", LaunchConfiguration("config_dir")),
                     ("urdf_path", LaunchConfiguration("urdf_path")),
                     ("base_path", LaunchConfiguration("base_path")),
                     ("controllers_yaml", controllers_yaml),
