@@ -55,7 +55,7 @@ def robot(mod, tmp_path, monkeypatch):
 
     def declare(text: str) -> None:
         (tmp_path / "config").mkdir(exist_ok=True)
-        (tmp_path / "config" / "control.launch.yaml").write_text(text)
+        (tmp_path / "config" / "robot.yaml").write_text(text)
 
     return declare
 
@@ -95,7 +95,7 @@ def test_mode_drives_gazebo_and_mock_without_a_bridge(mod, robot, mode, gazebo, 
 def test_real_hardware_runs_the_bridge_the_robot_package_names(
     mod, robot, declared, bridge
 ):
-    robot("urdf_path: description/urdf/robot.urdf.xacro\n" + declared)
+    robot("urdf: description/urdf/robot.urdf.xacro\n" + declared)
     configs, env = _applied(mod, mode="real")
     assert configs["use_gazebo"] == "false"
     assert configs["use_mock_hardware"] == "false"
@@ -105,7 +105,7 @@ def test_real_hardware_runs_the_bridge_the_robot_package_names(
 @pytest.mark.parametrize(
     "declared, message",
     [
-        ("urdf_path: description/urdf/robot.urdf.xacro\n", "to name its bridge"),
+        ("urdf: description/urdf/robot.urdf.xacro\n", "to name its bridge"),
         ("bridge: usb\n", "not 'usb'"),
     ],
 )
@@ -117,16 +117,14 @@ def test_real_hardware_needs_the_robot_package_to_name_a_known_bridge(
         mod.launch_settings(_context(mode="real"))
 
 
-def test_a_robot_package_without_control_launch_yaml_cannot_run_real_hardware(
-    mod, robot
-):
+def test_a_robot_package_without_manifest_cannot_run_real_hardware(mod, robot):
     with pytest.raises(RuntimeError, match="to name its bridge"):
         mod.launch_settings(_context(mode="real"))
 
 
 def test_bridge_argument_is_refused_with_where_it_moved(mod, robot):
     robot("bridge: linux\n")
-    with pytest.raises(RuntimeError, match="config/control.launch.yaml"):
+    with pytest.raises(RuntimeError, match="config/robot.yaml"):
         mod.launch_settings(_context(mode="real", bridge="mcu_bridge"))
 
 

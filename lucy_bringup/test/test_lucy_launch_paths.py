@@ -58,7 +58,7 @@ def resolved(mod, **values):
     from launch import LaunchContext
 
     context = LaunchContext()
-    base = {"robot_package": "arm_urdf", "config_dir": ""}
+    base = {"robot_package": "arm_urdf", "config_dir": "", "mode": "mock"}
     base.update({"urdf_path": "", "base_path": "", "controllers_yaml": ""})
     context.launch_configurations.update({**base, **values})
     for action in mod._resolve_robot_paths(context):
@@ -76,6 +76,18 @@ def test_launch_points_the_stack_at_the_regenerated_cache(mod, robot, tmp_path):
     assert cfg["controllers_yaml"] == str(tmp_path / "user" / "generated" / "ctrl.yaml")
     assert "ros2_control_file:=arm.xacro" in cfg["generated_xacro_args"]
     assert cfg["urdf_path"].endswith("robot.urdf.xacro")
+
+
+def test_sim_mode_uses_the_gazebo_entry_of_the_manifest(mod, robot, tmp_path):
+    root, _ = robot
+    (root / "config" / "robot.yaml").write_text(
+        "urdf: description/urdf/arm.urdf.xacro\n"
+        "gazebo_urdf: description/urdf/arm.gazebo.urdf.xacro\n"
+    )
+    hardware = resolved(mod, config_dir=str(tmp_path / "a"))
+    sim = resolved(mod, config_dir=str(tmp_path / "b"), mode="sim")
+    assert hardware["urdf_path"] == str(root / "description/urdf/arm.urdf.xacro")
+    assert sim["urdf_path"] == str(root / "description/urdf/arm.gazebo.urdf.xacro")
 
 
 def test_explicit_controllers_yaml_is_kept(mod, robot, tmp_path):
