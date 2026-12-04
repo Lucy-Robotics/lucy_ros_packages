@@ -41,6 +41,7 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import EnvironmentVariable
 from launch.substitutions import LaunchConfiguration
 from launch.substitutions import PathJoinSubstitution
+from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
 
 DEFAULT_ROSBRIDGE_ADDRESS = "127.0.0.1"
@@ -208,6 +209,10 @@ def generate_launch_description():
         ],
     )
 
+    eye_leds = Node(
+        package="lucy_eye_leds", executable="eye_leds_node", output="screen"
+    )
+
     return LaunchDescription(
         [
             robot_package_arg,
@@ -218,5 +223,6 @@ def generate_launch_description():
             OpaqueFunction(function=_derive_real),
             rosbridge,
             config_pipeline_launch,
+            eye_leds,
         ]
     )
