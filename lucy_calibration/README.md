@@ -6,6 +6,19 @@ Opening a store (`lucy_calibration.store_paths.open_robot_store`) seeds the trut
 
 Depends on `lucy_config_generator` only. `lucy_config_pipeline` depends on this package, never the reverse.
 
+## Layout
+
+| Path | Role |
+|------|------|
+| `store/` | `ConfigStore` over the truth dir |
+| `seeding.py` | seed and reseed from `robot_definition.yaml` |
+| `store_paths.py` | `open_robot_store` |
+| `rules/` | calibration rules |
+| `session/` | calibration session |
+| `gate.py`, `identity.py`, `control_lock.py` | gate, arm identity, control lock protocol |
+| `firmware_client.py`, `sim_backend.py` | real and simulated servo backends |
+| `ros/` | `calibration_node` and its ROS helpers |
+
 ## calibration_node
 
 Started by `lucy_config_pipeline`'s launch file, for robots whose package has a `config/hardware/calibration_profile.yaml`; the others just idle.

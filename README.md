@@ -14,8 +14,9 @@ ROS 2 **Jazzy** repository for **Lucy** (Lucy Robotics): runtime bringup, `ros2_
 |---------|----------------|
 | [**lucy_bringup**](lucy_bringup/) | Jetson **system launch**: **`web_ros_api`** (rosbridge + **`lucy_config_pipeline`**), RealSense, `camera_ros`, [`lucy_ros2_control`](lucy_ros2_control/) bringup; **`lucy_*_development`** composes the web stack with **`thais_urdf`** RViz/Gazebo. |
 | [**lucy_ros2_control**](lucy_ros2_control/) | **Hardware** `ros2_control` plugin (`LucySystemHardware`, f32 SHM), controller YAML, `control.launch.py` for the real robot stack (no RViz/rosbridge in that launch). |
-| [**lucy_config_generator**](lucy_config_generator/) | **Config pipeline**: reads **`thais_urdf`** hardware YAML and emits RP2040 firmware C, `ros2_control` xacro, and `controllers.yaml` (see package README). |
-| [**lucy_config_pipeline**](lucy_config_pipeline/) | **Config store + `ConfigurePipeline` action**: validate YAML, generate artifacts, build/flash RP2040 firmware via `picotool` [README](lucy_config_pipeline/README.md). |
+| [**lucy_config_generator**](lucy_config_generator/) | **Config pipeline**: reads **`thais_urdf`** hardware YAML and emits RP2040 firmware C, `ros2_control` xacro, and `controllers.yaml` into the cache; pure Python, never writes the truth dir (see package README). |
+| [**lucy_calibration**](lucy_calibration/) | **Truth config store, seeding, calibration rules and session**, and `calibration_node` (see package README). |
+| [**lucy_config_pipeline**](lucy_config_pipeline/) | **`ConfigurePipeline` action and config services**: validate YAML, generate artifacts, build/flash RP2040 firmware via `picotool` [README](lucy_config_pipeline/README.md). |
 | [**camera_ros**](camera_ros/) | GStreamer-based **MJPEG** → `sensor_msgs/CompressedImage`; client-aware activation. |
 
 Package names match directories (`<name>` in each `package.xml`).
@@ -124,6 +125,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs **`rosdep`**, **`colcon build`*
 | [lucy_ros2_control/README.md](lucy_ros2_control/README.md) | Control stack quick start |
 | [**docs/ROS2_CONTROL.md**](docs/ROS2_CONTROL.md) | **ros2_control** — general concepts + Lucy (`LucySystemHardware`, topics, launches) |
 | [**lucy_config_generator/README.md**](lucy_config_generator/README.md) | Hardware YAML → firmware C, `ros2_control` xacro, controllers |
+| [**lucy_calibration/README.md**](lucy_calibration/README.md) | Truth config store, seeding, calibration session and node |
 | [**lucy_config_pipeline/README.md**](lucy_config_pipeline/README.md) | Config services + pipeline action (build/flash); [passwordless sudo for picotool](lucy_config_pipeline/README.md#passwordless-sudo-for-picotool) |
 | [camera_ros/README.md](camera_ros/README.md) | Camera topics, parameters, troubleshooting |
 
