@@ -6,9 +6,9 @@ from pathlib import Path
 import tempfile
 from typing import Callable
 
-from lucy_config_generator.calibration import generated_limit_mismatches
 from lucy_config_generator.ensure import ensure_generated
 from lucy_config_generator.generated_files import JOINT_LIMITS_FILE
+from lucy_config_generator.limits import generated_limit_mismatches
 from lucy_config_generator.schema import resolve_generated_files
 from lucy_config_generator.uncalibrated import require_firmware_limits
 from lucy_config_generator.uncalibrated import UncalibratedError

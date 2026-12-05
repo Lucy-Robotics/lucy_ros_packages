@@ -3,8 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 
-from lucy_config_generator.calibration import generated_limit_mismatches
 from lucy_config_generator.ensure import write_joint_limits
+from lucy_config_generator.limits import generated_limit_mismatches
 import pytest
 import yaml
 

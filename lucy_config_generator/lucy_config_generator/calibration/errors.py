@@ -4,6 +4,6 @@
 
 from __future__ import annotations
 
+from lucy_config_generator.errors import CalibrationError
 
-class CalibrationError(RuntimeError):
-    """A calibration that cannot be applied to this config."""
+__all__ = ["CalibrationError"]

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import math
 
-from lucy_config_generator.calibration.errors import CalibrationError
+from lucy_config_generator.limits import servo_window_to_joint_limits  # noqa: F401
 
 # Firmware / YAML map 0-2pi rad linearly onto the STS3215 0-4096 tick span.
 TICKS_PER_TURN = 4096
@@ -25,23 +25,6 @@ CENTRE_TICKS = TICKS_PER_TURN // 2
 def ticks_to_radians(ticks: float) -> float:
     """Convert raw encoder ticks to radians stored in the hardware YAML."""
     return round(ticks * (2.0 * math.pi) / TICKS_PER_TURN, 6)
-
-
-def servo_window_to_joint_limits(
-    limit_min: float,
-    limit_max: float,
-    offset: float,
-    direction: float,
-    scale: float,
-) -> tuple[float, float]:
-    """Map a servo-frame travel window to URDF joint lower/upper (sorted)."""
-    denom = direction * scale
-    if denom == 0:
-        raise CalibrationError("direction*scale must be non-zero")
-    a = (limit_min - offset) * denom
-    b = (limit_max - offset) * denom
-    lo, hi = (a, b) if a <= b else (b, a)
-    return round(lo, 6), round(hi, 6)
 
 
 def window_around_centre(

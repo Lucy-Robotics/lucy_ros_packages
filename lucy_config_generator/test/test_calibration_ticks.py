@@ -9,8 +9,8 @@ from __future__ import annotations
 from calibration_fixtures import CENTRE
 
 from lucy_config_generator.calibration import CalibrationError
-from lucy_config_generator.calibration import servo_window_to_joint_limits
 from lucy_config_generator.calibration import window_around_centre
+from lucy_config_generator.limits import servo_window_to_joint_limits
 import pytest
 
 
