@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from lucy_config_generator.calibration import ticks_to_radians
+from lucy_calibration.rules import ticks_to_radians
 
 # From lerobot-calibrate on a real arm.
 REAL_ARM = {

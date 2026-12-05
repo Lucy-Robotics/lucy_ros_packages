@@ -2,14 +2,14 @@
 #
 # SPDX-License-Identifier: GPL-3.0-only
 
-"""Tests for lucy_config_generator.calibration.preset."""
+"""Tests for lucy_calibration.rules.preset."""
 
 from __future__ import annotations
 
 from calibration_fixtures import CONFIG
 from calibration_fixtures import REAL_ARM
-from lucy_config_generator.calibration import homing_offsets_by_actuator
-from lucy_config_generator.calibration import set_calibration_block
+from lucy_calibration.rules import homing_offsets_by_actuator
+from lucy_calibration.rules import set_calibration_block
 from lucy_config_generator.limits import generated_limit_mismatches
 from lucy_config_generator.limits import urdf_limits_from_config
 import yaml

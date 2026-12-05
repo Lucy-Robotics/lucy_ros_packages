@@ -8,41 +8,33 @@ import ast
 from pathlib import Path
 
 PACKAGE = Path(__file__).resolve().parent.parent / "lucy_config_generator"
-CALIBRATION = "lucy_config_generator.calibration"
+FORBIDDEN = ("lucy_calibration", "lucy_config_pipeline")
 
 
-def _imports_calibration(tree: ast.AST) -> bool:
+def _is_forbidden(name: str) -> bool:
+    return any(name == f or name.startswith(f + ".") for f in FORBIDDEN)
+
+
+def _imports_forbidden(tree: ast.AST) -> bool:
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
-            if any(
-                a.name == CALIBRATION or a.name.startswith(CALIBRATION + ".")
-                for a in node.names
-            ):
+            if any(_is_forbidden(a.name) for a in node.names):
                 return True
-        elif isinstance(node, ast.ImportFrom):
+        elif isinstance(node, ast.ImportFrom) and node.level == 0:
             module = node.module or ""
-            if node.level == 0 and (
-                module == CALIBRATION or module.startswith(CALIBRATION + ".")
-            ):
+            if _is_forbidden(module):
                 return True
-            if node.level > 0 and (
-                module == "calibration" or module.startswith("calibration.")
-            ):
-                return True
-            if node.level > 0 and not module:
-                if any(a.name == "calibration" for a in node.names):
-                    return True
-            if node.level == 0 and module == "lucy_config_generator":
-                if any(a.name == "calibration" for a in node.names):
-                    return True
     return False
 
 
-def test_generator_core_never_imports_calibration():
+def test_generator_imports_neither_lucy_calibration_nor_lucy_config_pipeline():
     offenders = [
         str(path.relative_to(PACKAGE))
         for path in sorted(PACKAGE.rglob("*.py"))
-        if "calibration" not in path.relative_to(PACKAGE).parts[:-1]
-        and _imports_calibration(ast.parse(path.read_text(encoding="utf-8")))
+        if _imports_forbidden(ast.parse(path.read_text(encoding="utf-8")))
     ]
     assert offenders == []
+
+
+def test_generator_has_no_calibration_subpackage():
+    assert not (PACKAGE / "calibration").exists()

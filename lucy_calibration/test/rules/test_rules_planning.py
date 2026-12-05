@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-only
 
-"""Tests for lucy_config_generator.calibration.planning."""
+"""Tests for lucy_calibration.rules.planning."""
 
 from __future__ import annotations
 
@@ -11,10 +11,10 @@ import math
 from calibration_fixtures import CENTRE
 from calibration_fixtures import CONFIG
 from calibration_fixtures import REAL_ARM
-from lucy_config_generator.calibration import CalibrationError
-from lucy_config_generator.calibration import plan
-from lucy_config_generator.calibration import ticks_to_radians
-from lucy_config_generator.calibration.planning import sensor_updates
+from lucy_calibration.rules import CalibrationError
+from lucy_calibration.rules import plan
+from lucy_calibration.rules import ticks_to_radians
+from lucy_calibration.rules.planning import sensor_updates
 import pytest
 
 MARGIN = math.radians(1.5)

@@ -2,15 +2,15 @@
 #
 # SPDX-License-Identifier: GPL-3.0-only
 
-"""Tests for lucy_config_generator.calibration.rewrite."""
+"""Tests for lucy_calibration.rules.rewrite."""
 
 from __future__ import annotations
 
-from lucy_config_generator.calibration import apply_to_file
-from lucy_config_generator.calibration import apply_to_text
-from lucy_config_generator.calibration import apply_updates
-from lucy_config_generator.calibration import apply_urdf_limits
-from lucy_config_generator.calibration import CalibrationError
+from lucy_calibration.rules import apply_to_file
+from lucy_calibration.rules import apply_to_text
+from lucy_calibration.rules import apply_updates
+from lucy_calibration.rules import apply_urdf_limits
+from lucy_calibration.rules import CalibrationError
 import pytest
 import yaml
 

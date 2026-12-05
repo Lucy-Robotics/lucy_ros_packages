@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import json
 
+from lucy_calibration.rules import apply_to_text
+from lucy_calibration.rules import CalibrationError
+from lucy_calibration.rules import homing_offsets_by_actuator
+from lucy_calibration.rules import set_calibration_block
+from lucy_calibration.rules import validate_calibration
 from lucy_calibration.store.yaml_io import atomic_write_text
-from lucy_config_generator.calibration import apply_to_text
-from lucy_config_generator.calibration import CalibrationError
-from lucy_config_generator.calibration import homing_offsets_by_actuator
-from lucy_config_generator.calibration import set_calibration_block
-from lucy_config_generator.calibration import urdf_limits_from_config
-from lucy_config_generator.calibration import validate_calibration
+from lucy_config_generator.limits import urdf_limits_from_config
 from lucy_config_generator.schema import validate_hardware_yaml
 import yaml
 

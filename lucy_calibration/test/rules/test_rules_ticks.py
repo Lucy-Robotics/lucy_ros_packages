@@ -2,14 +2,14 @@
 #
 # SPDX-License-Identifier: GPL-3.0-only
 
-"""Tests for lucy_config_generator.calibration.ticks."""
+"""Tests for lucy_calibration.rules.ticks."""
 
 from __future__ import annotations
 
 from calibration_fixtures import CENTRE
 
-from lucy_config_generator.calibration import CalibrationError
-from lucy_config_generator.calibration import window_around_centre
+from lucy_calibration.rules import CalibrationError
+from lucy_calibration.rules import window_around_centre
 from lucy_config_generator.limits import servo_window_to_joint_limits
 import pytest
 

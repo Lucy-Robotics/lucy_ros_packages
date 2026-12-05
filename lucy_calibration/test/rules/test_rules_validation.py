@@ -2,14 +2,14 @@
 #
 # SPDX-License-Identifier: GPL-3.0-only
 
-"""Tests for lucy_config_generator.calibration.validation."""
+"""Tests for lucy_calibration.rules.validation."""
 
 from __future__ import annotations
 
 from calibration_fixtures import REAL_ARM
-from lucy_config_generator.calibration import CalibrationError
-from lucy_config_generator.calibration import load_calibration
-from lucy_config_generator.calibration import validate_calibration
+from lucy_calibration.rules import CalibrationError
+from lucy_calibration.rules import load_calibration
+from lucy_calibration.rules import validate_calibration
 import pytest
 
 

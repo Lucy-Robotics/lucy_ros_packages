@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from lucy_config_generator.calibration.errors import CalibrationError
+from lucy_calibration.rules.errors import CalibrationError
 
 REQUIRED_RECORD_KEYS = ("id", "range_min", "range_max")
 KNOWN_DRIVE_MODES = (0, 1)

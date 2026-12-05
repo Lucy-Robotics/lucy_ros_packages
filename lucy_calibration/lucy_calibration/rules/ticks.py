@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import math
 
-from lucy_config_generator.limits import servo_window_to_joint_limits  # noqa: F401
 
 # Firmware / YAML map 0-2pi rad linearly onto the STS3215 0-4096 tick span.
 TICKS_PER_TURN = 4096
