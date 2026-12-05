@@ -42,7 +42,7 @@ Treat this repository as **`src/lucy_ros_packages`** (clone the contents into th
 ```text
 lucy_ws/
 └── src/
-    ├── lucy_ros_packages/    # this repo: lucy_bringup, lucy_ros2_control, lucy_config_generator, lucy_config_pipeline, camera_ros
+    ├── lucy_ros_packages/    # this repo: lucy_bringup, lucy_ros2_control, lucy_config_generator, lucy_calibration, lucy_config_pipeline, camera_ros
     └── thais_urdf/           # robot description + sim launches (separate repo)
 ```
 
@@ -52,7 +52,7 @@ Example build:
 source /opt/ros/jazzy/setup.bash
 cd lucy_ws
 colcon build --symlink-install \
-  --packages-select lucy_bringup lucy_ros2_control lucy_config_generator lucy_config_pipeline camera_ros
+  --packages-select lucy_bringup lucy_ros2_control lucy_config_generator lucy_calibration lucy_config_pipeline camera_ros
 source install/setup.bash
 ```
 
@@ -60,7 +60,7 @@ To include simulation/description from the other repo:
 
 ```bash
 colcon build --symlink-install \
-  --packages-select lucy_bringup lucy_ros2_control lucy_config_generator lucy_config_pipeline camera_ros thais_urdf
+  --packages-select lucy_bringup lucy_ros2_control lucy_config_generator lucy_calibration lucy_config_pipeline camera_ros thais_urdf
 ```
 
 ## Quick start
@@ -82,11 +82,11 @@ From your **workspace root** (e.g. `lucy_ws`), with packages under `src/lucy_ros
 ```bash
 source /opt/ros/jazzy/setup.bash
 colcon build --symlink-install \
-  --packages-select camera_ros lucy_bringup lucy_ros2_control lucy_config_generator \
+  --packages-select camera_ros lucy_bringup lucy_ros2_control lucy_config_generator lucy_calibration \
   --cmake-args -DBUILD_TESTING=ON
 source install/setup.bash
 
-colcon test --packages-select camera_ros lucy_bringup lucy_ros2_control lucy_config_generator --event-handlers console_direct+
+colcon test --packages-select camera_ros lucy_bringup lucy_ros2_control lucy_config_generator lucy_calibration --event-handlers console_direct+
 colcon test-result --verbose
 ```
 

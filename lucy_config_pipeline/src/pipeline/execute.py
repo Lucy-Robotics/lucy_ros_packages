@@ -6,6 +6,7 @@ from pathlib import Path
 import tempfile
 from typing import Callable
 
+from lucy_calibration.store import ConfigStore
 from lucy_config_generator.ensure import ensure_generated
 from lucy_config_generator.generated_files import JOINT_LIMITS_FILE
 from lucy_config_generator.limits import generated_limit_mismatches
@@ -28,7 +29,6 @@ from .selection import board_build_plan
 from .selection import resolve_mapping_input
 from .selection import select_boards_to_process
 from .selection import skip_mcu_reason
-from ..config_store import ConfigStore
 from ..error_format import format_error_lines
 from ..ros_wait import wait_for_future
 from ..validation import urdf_crosscheck

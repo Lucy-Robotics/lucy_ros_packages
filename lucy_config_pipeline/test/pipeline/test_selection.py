@@ -1,7 +1,7 @@
 from pathlib import Path
 
+from lucy_calibration.store import ConfigStore
 import pytest
-from src.config_store import ConfigStore
 from src.pipeline.selection import all_selected_serials_empty
 from src.pipeline.selection import board_build_plan
 from src.pipeline.selection import is_mega_board

@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from lucy_calibration.store import ConfigStore
 from lucy_config_generator.safe_strings import SAFE_STRING
 import yaml
 
 from .firmware_client import FirmwareUnreachable
-from ..config_store import ConfigStore
 
 # A servo that has not answered for this long is not on the bus any more.
 FRESH_READ_MS = 500
