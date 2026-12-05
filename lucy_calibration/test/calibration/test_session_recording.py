@@ -2,16 +2,16 @@
 
 from __future__ import annotations
 
+from lucy_calibration.session import HALF_TURN_TICK
+from lucy_calibration.session import JOINTS
+from lucy_calibration.session import MID_CHECK_POLLS
+from lucy_calibration.session import REVIEW
+from lucy_calibration.sim_backend import SWEEP_PERIOD_S
 from session_support import calibrate_all
 from session_support import code_of
 from session_support import patch_status
 from session_support import run_sweep
 from session_support import sweep
-from src.calibration.session import HALF_TURN_TICK
-from src.calibration.session import JOINTS
-from src.calibration.session import MID_CHECK_POLLS
-from src.calibration.session import REVIEW
-from src.calibration.sim_backend import SWEEP_PERIOD_S
 
 
 def test_each_joint_records_on_its_own_and_accept_moves_on(session, arm):

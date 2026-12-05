@@ -6,15 +6,15 @@ import json
 
 import math
 
+from lucy_calibration.firmware_client import FirmwareUnreachable
+from lucy_calibration.session import APPLIED
+from lucy_calibration.session import HALF_TURN_TICK
+from lucy_calibration.session import REVIEW
+from lucy_calibration.sim_backend import SIM_SERIAL
 import pytest
 from session_support import apply_all
 from session_support import calibrate_all
 from session_support import code_of
-from src.calibration.firmware_client import FirmwareUnreachable
-from src.calibration.session import APPLIED
-from src.calibration.session import HALF_TURN_TICK
-from src.calibration.session import REVIEW
-from src.calibration.sim_backend import SIM_SERIAL
 import yaml
 
 

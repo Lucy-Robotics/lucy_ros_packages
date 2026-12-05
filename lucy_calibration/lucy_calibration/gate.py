@@ -6,12 +6,12 @@ from collections.abc import Callable
 
 from lucy_calibration.store import ConfigStore
 
-from .registry_lock import RegistryLock
-from ..calibration.firmware_client import FirmwareBackend
-from ..calibration.firmware_client import FirmwareUnreachable
-from ..calibration.identity import Identity
-from ..calibration.session import IDLE
-from ..calibration.sim_backend import SimBackend
+from .control_lock import ControlLock
+from .firmware_client import FirmwareBackend
+from .firmware_client import FirmwareUnreachable
+from .identity import Identity
+from .session import IDLE
+from .sim_backend import SimBackend
 
 
 class ControlGate:
@@ -20,7 +20,7 @@ class ControlGate:
         *,
         real: bool,
         backend: FirmwareBackend | SimBackend,
-        lock: RegistryLock,
+        lock: ControlLock,
         store: ConfigStore,
         identity_fn: Callable[[], Identity],
     ) -> None:

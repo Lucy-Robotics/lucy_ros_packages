@@ -18,25 +18,34 @@ from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
+from rclpy.qos import QoSDurabilityPolicy
+from rclpy.qos import QoSHistoryPolicy
+from rclpy.qos import QoSProfile
+from rclpy.qos import QoSReliabilityPolicy
 from std_msgs.msg import String
 
-from .calibration_gate import ControlGate
-from .client_registry_node import _LATCHED_QOS
+from .paths import resolve_robot_root
 from .registry_lock import RegistryLock
-from ..calibration.firmware_client import FirmwareBackend
-from ..calibration.identity import Identity
-from ..calibration.identity import resolve_identity
-from ..calibration.session import IDLE
-from ..calibration.session import load_profile
-from ..calibration.session import Session
-from ..calibration.session import SessionError
-from ..calibration.sim_backend import SimBackend
-from ..main import _resolve_paths
-from ..main import open_store
+from ..firmware_client import FirmwareBackend
+from ..gate import ControlGate
+from ..identity import Identity
+from ..identity import resolve_identity
+from ..session import IDLE
+from ..session import load_profile
+from ..session import Session
+from ..session import SessionError
+from ..sim_backend import SimBackend
+from ..store_paths import open_robot_store
 
 COMMAND_SERVICE = "/lucy/calibration/command"
 STATUS_TOPIC = "/lucy/calibration/status"
 IDENTITY_SERVICE = "/lucy/hardware_identity"
+_LATCHED_QOS = QoSProfile(
+    history=QoSHistoryPolicy.KEEP_LAST,
+    depth=1,
+    reliability=QoSReliabilityPolicy.RELIABLE,
+    durability=QoSDurabilityPolicy.TRANSIENT_LOCAL,
+)
 # The firmware answers its socket once per 50 ms control tick, so a poll takes up to that long.
 ACTIVE_PERIOD_S = 0.1
 IDLE_POLLS = 10  # Polls between status refreshes when no session is running (1 Hz).
@@ -59,7 +68,9 @@ class CalibrationNode(Node):
         real = self.get_parameter("real").value
         self._real = str(real).strip().lower() not in ("false", "0", "no")
 
-        self._store = open_store(_resolve_paths(robot_package, config_dir))
+        self._store = open_robot_store(
+            robot_package, resolve_robot_root(robot_package), config_dir
+        )
         self._profile = load_profile(self._store)
         self._mutex = threading.Lock()
         self._polls = 0

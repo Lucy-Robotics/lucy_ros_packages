@@ -4,16 +4,15 @@ from __future__ import annotations
 
 import threading
 import time
-from types import SimpleNamespace
 
 from lucy_msgs.srv import CalibrationCommand
 import pytest
 
 rclpy = pytest.importorskip("rclpy")
 
+from lucy_calibration.ros import calibration_node  # noqa: E402,I100
+from lucy_calibration.sim_backend import SimBackend  # noqa: E402
 from rclpy.executors import MultiThreadedExecutor  # noqa: E402
-from src.calibration.sim_backend import SimBackend  # noqa: E402
-from src.services import calibration_node  # noqa: E402
 
 # The real firmware answers its socket once per 50 ms control tick.
 FIRMWARE_TICK_S = 0.05
@@ -67,10 +66,8 @@ def node(monkeypatch, store, tmp_path):
     )
     monkeypatch.setattr(calibration_node, "FirmwareBackend", SlowFirmware)
     monkeypatch.setattr(calibration_node, "RegistryLock", AlwaysLock)
-    paths = SimpleNamespace(
-        config_dir=store.config_dir, defaults_dir=store.defaults_dir
-    )
-    monkeypatch.setattr(calibration_node, "_resolve_paths", lambda *_a: paths)
+    monkeypatch.setattr(calibration_node, "resolve_robot_root", lambda _pkg: tmp_path)
+    monkeypatch.setattr(calibration_node, "open_robot_store", lambda *_a: store)
     rclpy.init()
     n = calibration_node.CalibrationNode()
     executor = MultiThreadedExecutor(num_threads=4)

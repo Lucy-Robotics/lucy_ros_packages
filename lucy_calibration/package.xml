@@ -3,11 +3,16 @@
 <package format="3">
   <name>lucy_calibration</name>
   <version>0.0.0</version>
-  <description>Calibration config store and rules for the Lucy robot.</description>
+  <description>Calibration config store, rules, session and node for the Lucy robot.</description>
   <maintainer email="contact@lucy-robotics.com">Lucy Robotics Team</maintainer>
   <license>GPL-3.0</license>
 
+  <exec_depend>ament_index_python</exec_depend>
   <exec_depend>lucy_config_generator</exec_depend>
+  <exec_depend>lucy_msgs</exec_depend>
+  <exec_depend>rcl_interfaces</exec_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
   <exec_depend>python3-yaml</exec_depend>
 
   <test_depend>ament_copyright</test_depend>

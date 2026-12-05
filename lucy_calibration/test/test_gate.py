@@ -1,7 +1,7 @@
-from src.calibration.firmware_client import FirmwareUnreachable
-from src.calibration.identity import Identity
-from src.calibration.session import IDLE
-from src.services.calibration_gate import ControlGate
+from lucy_calibration.firmware_client import FirmwareUnreachable
+from lucy_calibration.gate import ControlGate
+from lucy_calibration.identity import Identity
+from lucy_calibration.session import IDLE
 
 
 class FakeBackend:

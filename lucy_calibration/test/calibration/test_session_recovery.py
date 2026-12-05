@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 from conftest import FakeLock
+from lucy_calibration.session import IDLE
+from lucy_calibration.session import JOINTS
+from lucy_calibration.session import RECOVERY
+from lucy_calibration.sim_backend import SIM_SERIAL
 from session_support import apply_all
 from session_support import code_of
 from session_support import reborn_session
 from session_support import sweep
-from src.calibration.session import IDLE
-from src.calibration.session import JOINTS
-from src.calibration.session import RECOVERY
-from src.calibration.sim_backend import SIM_SERIAL
 
 
 def test_cancel_before_homing_touches_nothing(session, arm, lock):

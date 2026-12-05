@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import math
 
-from src.calibration.sim_backend import HALF_TURN_TICK
-from src.calibration.sim_backend import MAX_TICK
-from src.calibration.sim_backend import SIM_SERIAL
-from src.calibration.sim_backend import SimBackend
-from src.calibration.sim_backend import SWEEP_PERIOD_S
-from src.calibration.sim_backend import SWEEP_TICKS
+from lucy_calibration.sim_backend import HALF_TURN_TICK
+from lucy_calibration.sim_backend import MAX_TICK
+from lucy_calibration.sim_backend import SIM_SERIAL
+from lucy_calibration.sim_backend import SimBackend
+from lucy_calibration.sim_backend import SWEEP_PERIOD_S
+from lucy_calibration.sim_backend import SWEEP_TICKS
 
 
 class FakeClock:

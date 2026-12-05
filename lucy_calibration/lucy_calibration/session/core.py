@@ -19,6 +19,7 @@ from .lifecycle import SessionLifecycleMixin
 from .recording import SessionRecordingMixin
 from .recovery import SessionRecoveryMixin
 from .status import SessionStatusMixin
+from ..control_lock import ControlLock
 from ..firmware_client import FirmwareUnreachable
 
 
@@ -33,7 +34,13 @@ class Session(
     """One arm being calibrated. Callers serialize `command` and `poll`."""
 
     def __init__(
-        self, *, backend, store: ConfigStore, profile: dict, lock, clock=utc_now
+        self,
+        *,
+        backend,
+        store: ConfigStore,
+        profile: dict,
+        lock: ControlLock,
+        clock=utc_now,
     ) -> None:
         self._backend = backend
         self._store = store

@@ -6,10 +6,10 @@ from collections.abc import Callable
 from typing import Any
 
 from conftest import Arm
+from lucy_calibration.session import Session
+from lucy_calibration.session import SessionError
+from lucy_calibration.sim_backend import SWEEP_PERIOD_S
 import pytest
-from src.calibration.session import Session
-from src.calibration.session import SessionError
-from src.calibration.sim_backend import SWEEP_PERIOD_S
 
 SWEEP_STEPS = 40
 

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+from lucy_calibration.identity import decide
+from lucy_calibration.identity import valid_serial
 import pytest
-from src.calibration.identity import decide
-from src.calibration.identity import valid_serial
 
 SERIAL = "ABC123"
 IDS = {"rotation": 1, "pitch": 2}
