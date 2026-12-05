@@ -15,9 +15,10 @@ import yaml
 
 from .atomic_write import atomic_write_text
 from .data_dir import generated_dir_for
+from .definition import generation_source
+from .definition import META_KEY
 from .file_lock import locked_dir
 from .generate import generate
-from .generate import load_hardware_yaml
 from .generated_files import generated_files
 from .generated_files import GeneratedFiles
 from .generated_files import JOINT_LIMITS_FILE
@@ -26,7 +27,6 @@ from .robot_paths import robot_description_paths
 from .robot_paths import stock_limits_file
 from .root_blocks import strip_root_block
 from .schema import resolve_generated_files
-from .seeding import META_KEY
 
 STAMP_FILE = ".stamp"
 GAZEBO_FILES = ("gazebo.xacro", "gazebo_bridge.yaml")
@@ -82,8 +82,8 @@ def _input_files(package_root: Path, base_path: Path) -> list[Path]:
     return [f for f in files if f.is_file()]
 
 
-def generation_stamp(active_text: str, package_root: Path, base_path: Path) -> str:
-    digest = hashlib.sha256(strip_root_block(active_text, META_KEY).encode("utf-8"))
+def generation_stamp(source_text: str, package_root: Path, base_path: Path) -> str:
+    digest = hashlib.sha256(strip_root_block(source_text, META_KEY).encode("utf-8"))
     for path in _input_files(package_root, base_path):
         digest.update(path.name.encode("utf-8"))
         digest.update(path.read_bytes())
@@ -98,13 +98,18 @@ def _expected_outputs(out_dir: Path, names: dict[str, str]) -> list[Path]:
     ]
 
 
-def ensure_generated(config_dir: Path, package_root: Path) -> GeneratedFiles:
-    active = config_dir / "active.yaml"
-    active_text = active.read_text(encoding="utf-8")
-    data = load_hardware_yaml(active)
+def ensure_generated(
+    config_dir: Path, package_root: Path, robot_package: str = ""
+) -> GeneratedFiles:
+    source_text = generation_source(
+        config_dir, package_root, robot_package or package_root.name
+    )
+    data = yaml.safe_load(source_text)
+    if not isinstance(data, dict):
+        raise ValueError("YAML root must be a mapping")
     urdf_xacro, base_path = robot_description_paths(package_root)
     out_dir = generated_dir_for(config_dir)
-    stamp = generation_stamp(active_text, package_root, base_path)
+    stamp = generation_stamp(source_text, package_root, base_path)
     names = resolve_generated_files(data)
 
     with locked_dir(out_dir):
@@ -124,8 +129,10 @@ def ensure_generated(config_dir: Path, package_root: Path) -> GeneratedFiles:
         )
         with tempfile.TemporaryDirectory(dir=out_dir, prefix=".gen.") as tmp:
             tmp_dir = Path(tmp)
+            source = tmp_dir / "source.yaml"
+            source.write_text(source_text, encoding="utf-8")
             generate(
-                input_yaml=active,
+                input_yaml=source,
                 urdf_xacro=urdf_xacro,
                 base_path=base_path,
                 output_dir=tmp_dir,

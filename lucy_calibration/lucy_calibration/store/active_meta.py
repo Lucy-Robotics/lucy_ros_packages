@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from lucy_calibration.seeding import with_meta
+from lucy_config_generator.definition import META_KEY
 from lucy_config_generator.root_blocks import read_root_block
-from lucy_config_generator.seeding import META_KEY
-from lucy_config_generator.seeding import with_meta
 
 from .yaml_io import atomic_write_text
 

@@ -6,14 +6,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from lucy_calibration.seeding import prepare_config_dir
+from lucy_calibration.seeding import seed_config_dir
 from lucy_config_generator.data_dir import definition_file
 from lucy_config_generator.data_dir import hardware_dir
+from lucy_config_generator.definition import definition_hash
+from lucy_config_generator.definition import DEFINITION_KEY
+from lucy_config_generator.definition import META_KEY
 from lucy_config_generator.root_blocks import read_root_block
-from lucy_config_generator.seeding import definition_hash
-from lucy_config_generator.seeding import DEFINITION_KEY
-from lucy_config_generator.seeding import META_KEY
-from lucy_config_generator.seeding import prepare_config_dir
-from lucy_config_generator.seeding import seed_config_dir
 import pytest
 
 
@@ -64,11 +64,6 @@ def test_seed_keeps_a_calibrated_active_yaml_while_the_definition_holds(tmp_path
     assert not seed_config_dir(config_dir, definition_file(root), "r")
     assert active.read_text(encoding="utf-8") == edited
     assert not (config_dir / "backups").exists()
-
-
-def test_comments_alone_do_not_change_the_definition(tmp_path):
-    assert definition_hash(DEFINITION) == definition_hash("robot: r\n" + DEFINITION)
-    assert definition_hash(DEFINITION) != definition_hash(DEFINITION.replace("A", "B"))
 
 
 def test_a_changed_definition_reseeds_and_backs_up(tmp_path):

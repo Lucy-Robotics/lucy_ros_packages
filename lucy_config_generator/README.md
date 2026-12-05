@@ -23,6 +23,8 @@ generated_files:
 
 Values are **bare filenames** (no path separators); the directory is the robot's cache (`data_dir.generated_dir_for`), kept up to date by `ensure.ensure_generated()`. `inmoov.urdf.xacro` reads the basename via its `ros2_control_file` xacro arg, and the launches/supervisor forward the same value so the running stack loads the file the pipeline just installed. Resolve them in code with `schema.resolve_generated_files(data)`.
 
+The generator only reads the truth dir (`~/.local/share/lucy/robots/<pkg>/hardware`) and only writes the cache (`~/.cache/lucy`). `ensure_generated()` generates from `active.yaml` while it matches the current `robot_definition.yaml` (or when there is no definition), and from the definition itself otherwise; it never creates or edits a file in the truth dir. Seeding and reseeding the truth dir belong to `lucy_calibration`.
+
 ## CLI
 
 ```bash
