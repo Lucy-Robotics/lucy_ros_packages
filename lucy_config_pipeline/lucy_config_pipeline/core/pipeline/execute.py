@@ -30,9 +30,9 @@ from .selection import resolve_mapping_input
 from .selection import select_boards_to_process
 from .selection import skip_mcu_reason
 from ..error_format import format_error_lines
-from ..ros_wait import wait_for_future
 from ..validation import urdf_crosscheck
 from ..validation import validate_schema
+from ...ros.ros_wait import wait_for_future
 
 
 def feedback(

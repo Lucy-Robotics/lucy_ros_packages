@@ -14,9 +14,9 @@ import pytest
 
 pytest.importorskip("rclpy")
 
+from lucy_config_pipeline.core.pipeline.models import PipelinePaths  # noqa: E402,I100
+from lucy_config_pipeline.ros.action_server import PipelineActionServer  # noqa: E402
 import rclpy  # noqa: E402
-from src.pipeline.action_server import PipelineActionServer  # noqa: E402
-from src.pipeline.models import PipelinePaths  # noqa: E402
 import yaml  # noqa: E402
 
 
@@ -101,15 +101,18 @@ def test_simulation_only_skips_build_flash_and_calls_reload(
 
     with (
         patch(
-            "src.pipeline.execute.resolve_mapping_input",
+            "lucy_config_pipeline.core.pipeline.execute.resolve_mapping_input",
             return_value=("default", config_yaml),
         ),
-        patch("src.pipeline.execute.validate_schema", return_value=data),
-        patch("src.pipeline.execute.urdf_crosscheck") as cross,
-        patch("src.pipeline.generate_phase.generate") as gen,
-        patch("src.pipeline.execute.ensure_generated"),
-        patch("src.pipeline.execute.run_build_phase") as build,
-        patch("src.pipeline.execute.run_flash_phase") as flash,
+        patch(
+            "lucy_config_pipeline.core.pipeline.execute.validate_schema",
+            return_value=data,
+        ),
+        patch("lucy_config_pipeline.core.pipeline.execute.urdf_crosscheck") as cross,
+        patch("lucy_config_pipeline.core.pipeline.generate_phase.generate") as gen,
+        patch("lucy_config_pipeline.core.pipeline.execute.ensure_generated"),
+        patch("lucy_config_pipeline.core.pipeline.execute.run_build_phase") as build,
+        patch("lucy_config_pipeline.core.pipeline.execute.run_flash_phase") as flash,
     ):
         cross.return_value = MagicMock(errors=[])
         gen.side_effect = lambda **kwargs: _write_ros2_outputs(kwargs["output_dir"])

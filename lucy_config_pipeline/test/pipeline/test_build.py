@@ -1,7 +1,7 @@
 from pathlib import Path
 
+from lucy_config_pipeline.core.pipeline import build as pipeline_build
 import pytest
-from src.pipeline import build as pipeline_build
 
 
 def _sample_data() -> dict:

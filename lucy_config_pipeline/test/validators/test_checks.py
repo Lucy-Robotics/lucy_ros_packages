@@ -1,5 +1,5 @@
-from src.validation import parse_yaml_text
-from src.validation import ValidationReport
+from lucy_config_pipeline.core.validation import parse_yaml_text
+from lucy_config_pipeline.core.validation import ValidationReport
 
 
 def test_parse_yaml_mapping():

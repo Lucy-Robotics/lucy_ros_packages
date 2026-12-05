@@ -133,7 +133,7 @@ jobs:
             --cov-branch
           # lucy_config_pipeline — config pipeline + services
           python3 -m pytest src/lucy_config_pipeline/test/ \
-            --cov=src/lucy_config_pipeline/src \
+            --cov=src/lucy_config_pipeline/lucy_config_pipeline \
             --cov-report=xml:build/coverage_reports/lucy_config_pipeline.xml \
             --cov-report=html:build/coverage_reports/html_lucy_config_pipeline \
             --cov-report=term-missing \

@@ -6,8 +6,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from src import validation
-from src.validation import urdf_crosscheck
+from lucy_config_pipeline.core import validation
+from lucy_config_pipeline.core.validation import urdf_crosscheck
 
 
 def test_crosscheck_reads_joints_from_the_urdf_and_base_path(monkeypatch):

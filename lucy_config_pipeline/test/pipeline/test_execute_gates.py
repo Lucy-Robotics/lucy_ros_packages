@@ -12,9 +12,9 @@ import pytest
 
 pytest.importorskip("lucy_msgs")
 
-from src.pipeline import execute  # noqa: E402
-from src.pipeline.models import PipelinePaths  # noqa: E402
-from src.validation import ValidationReport  # noqa: E402
+from lucy_config_pipeline.core.pipeline import execute  # noqa: E402,I100
+from lucy_config_pipeline.core.pipeline.models import PipelinePaths  # noqa: E402
+from lucy_config_pipeline.core.validation import ValidationReport  # noqa: E402
 
 DATA = {"boards": {"b1": {}}, "actuators": []}
 
