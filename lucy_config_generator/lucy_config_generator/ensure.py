@@ -14,7 +14,6 @@ from typing import Any
 import yaml
 
 from .atomic_write import atomic_write_text
-from .calibration.preset import urdf_limits_from_config
 from .data_dir import generated_dir_for
 from .file_lock import locked_dir
 from .generate import generate
@@ -22,6 +21,7 @@ from .generate import load_hardware_yaml
 from .generated_files import generated_files
 from .generated_files import GeneratedFiles
 from .generated_files import JOINT_LIMITS_FILE
+from .limits import urdf_limits_from_config
 from .robot_paths import robot_description_paths
 from .robot_paths import stock_limits_file
 from .root_blocks import strip_root_block
