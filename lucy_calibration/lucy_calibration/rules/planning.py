@@ -8,11 +8,11 @@ from __future__ import annotations
 
 from typing import Iterable
 
-from lucy_config_generator.calibration.errors import CalibrationError
-from lucy_config_generator.calibration.ticks import CENTRE_TICKS
-from lucy_config_generator.calibration.ticks import servo_window_to_joint_limits
-from lucy_config_generator.calibration.ticks import ticks_to_radians
-from lucy_config_generator.calibration.ticks import window_around_centre
+from lucy_calibration.rules.errors import CalibrationError
+from lucy_calibration.rules.ticks import CENTRE_TICKS
+from lucy_calibration.rules.ticks import ticks_to_radians
+from lucy_calibration.rules.ticks import window_around_centre
+from lucy_config_generator.limits import servo_window_to_joint_limits
 
 
 def _actuators_by_pin(actuators: Iterable[dict]) -> dict[int, list[dict]]:
