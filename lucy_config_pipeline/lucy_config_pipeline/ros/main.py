@@ -8,9 +8,9 @@ from lucy_calibration.store import ConfigStore
 from lucy_config_generator.robot_paths import robot_description_paths
 import rclpy
 
-from .pipeline.action_server import PipelineActionServer
-from .pipeline.models import PipelinePaths
-from .services.config_services_node import ConfigServicesNode
+from .action_server import PipelineActionServer
+from .config_services_node import ConfigServicesNode
+from ..core.pipeline.models import PipelinePaths
 
 
 def _infer_robot_source_root(robot_package: str, share_dir: Path) -> Path:

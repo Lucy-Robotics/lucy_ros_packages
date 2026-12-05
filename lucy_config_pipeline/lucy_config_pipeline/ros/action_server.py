@@ -13,8 +13,8 @@ from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.node import Node
 from std_srvs.srv import Trigger
 
-from .execute import run_execute
-from .models import PipelinePaths
+from ..core.pipeline.execute import run_execute
+from ..core.pipeline.models import PipelinePaths
 
 
 class PipelineActionServer(Node):

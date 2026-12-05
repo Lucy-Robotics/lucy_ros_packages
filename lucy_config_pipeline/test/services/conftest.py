@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+from lucy_config_pipeline.ros.client_registry_node import ClientRegistryNode
 import pytest
 import rclpy
-from src.services.client_registry_node import ClientRegistryNode
 
 
 @pytest.fixture

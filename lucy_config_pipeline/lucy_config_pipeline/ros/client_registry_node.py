@@ -25,10 +25,10 @@ from rclpy.qos import QoSReliabilityPolicy
 from std_msgs.msg import Int32
 from std_msgs.msg import String
 
-from .control_arbitration import decide_control
-from .control_arbitration import decide_control_lock
 from .power_monitor import extract_voltages
 from .power_monitor import load_min_volts
+from ..core.control_arbitration import decide_control
+from ..core.control_arbitration import decide_control_lock
 
 HEARTBEAT_TOPIC = "/lucy/client_heartbeat"
 GOODBYE_TOPIC = "/lucy/client_goodbye"
@@ -291,8 +291,8 @@ class ClientRegistryNode(Node):
 
 
 def main() -> None:  # pragma: no cover
-    from ..main import _resolve_paths
-    from ..main import open_store
+    from .main import _resolve_paths
+    from .main import open_store
 
     rclpy.init()
     bootstrap = rclpy.create_node("lucy_client_registry_bootstrap")

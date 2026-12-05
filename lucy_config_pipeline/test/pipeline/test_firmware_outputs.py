@@ -6,11 +6,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from lucy_config_pipeline.core.pipeline.generate_phase import install_firmware_outputs
+from lucy_config_pipeline.core.pipeline.models import FirmwarePaths
+from lucy_config_pipeline.core.pipeline.models import PipelinePaths
+from lucy_config_pipeline.core.pipeline.selection import mega_artifact_dir
 import pytest
-from src.pipeline.generate_phase import install_firmware_outputs
-from src.pipeline.models import FirmwarePaths
-from src.pipeline.models import PipelinePaths
-from src.pipeline.selection import mega_artifact_dir
 
 MEGA = {"board_class": "i2c_pwm_only", "firmware_target": "arduino_mega"}
 PICO = {"firmware_target": "lucy_left"}

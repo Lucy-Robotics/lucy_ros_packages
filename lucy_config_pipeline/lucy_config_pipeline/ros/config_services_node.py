@@ -18,11 +18,11 @@ from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.node import Node
 import yaml
 
-from .mesh_glb import glb_beside
-from ..error_format import format_error_lines
-from ..validation import parse_yaml_text
-from ..validation import urdf_crosscheck
-from ..validation import validate_schema
+from ..core.error_format import format_error_lines
+from ..core.mesh_glb import glb_beside
+from ..core.validation import parse_yaml_text
+from ..core.validation import urdf_crosscheck
+from ..core.validation import validate_schema
 
 # Wire encodings for GetMesh.data (must match lucy_msgs/srv/GetMesh.srv comments).
 MESH_ENCODING_UTF8 = "utf8"

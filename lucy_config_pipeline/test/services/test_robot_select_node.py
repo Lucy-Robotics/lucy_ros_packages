@@ -1,8 +1,8 @@
 import json
 
+from lucy_config_pipeline.ros.robot_select_node import RobotSelectNode
 import pytest
 import rclpy
-from src.services.robot_select_node import RobotSelectNode
 from std_msgs.msg import String
 
 

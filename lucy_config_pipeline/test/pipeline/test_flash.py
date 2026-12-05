@@ -1,8 +1,8 @@
 from contextlib import ExitStack
 from pathlib import Path
 
+from lucy_config_pipeline.core.pipeline import flash as pipeline_flash
 import pytest
-from src.pipeline import flash as pipeline_flash
 
 
 def _sample_data() -> dict:
