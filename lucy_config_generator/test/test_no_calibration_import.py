@@ -38,3 +38,12 @@ def test_generator_imports_neither_lucy_calibration_nor_lucy_config_pipeline():
 
 def test_generator_has_no_calibration_subpackage():
     assert not (PACKAGE / "calibration").exists()
+
+
+def test_generator_source_never_mentions_lucy_calibration():
+    offenders = [
+        str(path.relative_to(PACKAGE))
+        for path in sorted(PACKAGE.rglob("*.py"))
+        if "lucy_calibration" in path.read_text(encoding="utf-8")
+    ]
+    assert offenders == []

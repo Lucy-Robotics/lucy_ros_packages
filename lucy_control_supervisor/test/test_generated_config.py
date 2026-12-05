@@ -59,7 +59,8 @@ def test_the_cache_is_refreshed_when_the_package_is_known(
     calls = []
     monkeypatch.setattr(
         "lucy_control_supervisor.stack_params.ensure_generated",
-        lambda config_dir, root: calls.append((config_dir, root)),
+        lambda config_dir, root: calls.append((config_dir, root))
+        or SimpleNamespace(source_yaml=None),
     )
     ControlSupervisorNode._cfg(_node(tmp_path, str(hardware)))
     assert calls == []
@@ -79,7 +80,7 @@ def test_no_config_dir_keeps_the_package_files(tmp_path, hardware):
     assert cfg.generated_xacro_args == ()
 
 
-def test_uncalibrated_actuators_are_read_from_active_yaml(tmp_path, hardware):
+def test_uncalibrated_actuators_are_read_from_the_given_file(tmp_path, hardware):
     active = hardware / "active.yaml"
     active.write_text(
         "actuators:\n"
@@ -88,5 +89,5 @@ def test_uncalibrated_actuators_are_read_from_active_yaml(tmp_path, hardware):
         "  - {id: c, enabled: false}\n",
         encoding="utf-8",
     )
-    assert uncalibrated_actuators(hardware) == ["b"]
+    assert uncalibrated_actuators(active) == ["b"]
     assert uncalibrated_actuators(None) == []

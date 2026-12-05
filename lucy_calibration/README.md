@@ -2,6 +2,8 @@
 
 Owns the truth config files under `~/.local/share/lucy`, the config store that reads and writes them (`lucy_calibration.store`), the calibration rules (`lucy_calibration.rules`), the calibration session, and `calibration_node`.
 
+Opening a store (`lucy_calibration.store_paths.open_robot_store`) seeds the truth dir from the robot's `robot_definition.yaml`, and reseeds it, backing up the previous `active.yaml`, when the definition changes (`lucy_calibration.seeding`). `lucy_config_generator` never writes the truth dir.
+
 Depends on `lucy_config_generator` only. `lucy_config_pipeline` depends on this package, never the reverse.
 
 ## calibration_node

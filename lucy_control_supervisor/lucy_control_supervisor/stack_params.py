@@ -34,8 +34,9 @@ class StackParams:
         config_dir = config_dir_or_env(self.get_parameter("config_dir").value)
         root = str(self.get_parameter("package_root").value).strip()
         package_root = Path(root).resolve() if root else None
+        source_yaml = None
         if config_dir is not None and package_root is not None:
-            ensure_generated(config_dir, package_root)
+            source_yaml = ensure_generated(config_dir, package_root).source_yaml
         inputs = stack_inputs(
             config_dir,
             Path(self.get_parameter("controllers_yaml").value).resolve(),
@@ -55,6 +56,7 @@ class StackParams:
             config_dir=config_dir,
             generated_xacro_args=inputs.xacro_args,
             package_root=package_root,
+            source_yaml=source_yaml,
             bridge_when_uncalibrated=bool(
                 self.get_parameter("bridge_when_uncalibrated").value
             ),
@@ -66,6 +68,6 @@ class StackParams:
         missing = (
             []
             if sim or cfg.use_mock_hardware
-            else uncalibrated_actuators(cfg.config_dir)
+            else uncalibrated_actuators(cfg.hardware_yaml)
         )
         return cfg, missing

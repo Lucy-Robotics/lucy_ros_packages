@@ -36,9 +36,7 @@ class BridgeLauncher:
             )
             return
         try:
-            processes = bridge_processes(
-                bridge, cfg.config_dir / "active.yaml", urdf_xml
-            )
+            processes = bridge_processes(bridge, cfg.hardware_yaml, urdf_xml)
         except ValueError as exc:
             log.error(f"LUCY_BRIDGE: {exc}")
             return
