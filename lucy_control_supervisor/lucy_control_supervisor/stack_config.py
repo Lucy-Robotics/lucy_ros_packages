@@ -21,3 +21,12 @@ class _StackConfig:
     generated_xacro_args: tuple[str, ...] = ()
     package_root: Path | None = None
     bridge_when_uncalibrated: bool = False
+    source_yaml: Path | None = None
+
+    @property
+    def hardware_yaml(self) -> Path | None:
+        if self.source_yaml is not None:
+            return self.source_yaml
+        if self.config_dir is None:
+            return None
+        return self.config_dir / "active.yaml"

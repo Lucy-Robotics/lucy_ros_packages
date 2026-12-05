@@ -15,6 +15,7 @@ from .schema import GENERATED_FILES_DEFAULTS
 from .schema import resolve_generated_files
 
 JOINT_LIMITS_FILE = "joint_limits.yaml"
+SOURCE_FILE = "source.yaml"
 
 
 def active_generated_files(config_dir: Path) -> dict[str, str]:
@@ -34,6 +35,7 @@ class GeneratedFiles:
     ros2_control_file: str
     controllers_yaml: Path
     joint_limits: Path | None
+    source_yaml: Path | None = None
 
     @property
     def ros2_control_xacro(self) -> Path:
@@ -52,9 +54,11 @@ def generated_files(
     names = names or active_generated_files(config_dir)
     out_dir = generated_dir_for(config_dir)
     limits = out_dir / JOINT_LIMITS_FILE
+    source = out_dir / SOURCE_FILE
     return GeneratedFiles(
         ros2_control_dir=out_dir,
         ros2_control_file=names["ros2_control_xacro"],
         controllers_yaml=out_dir / names["controllers_yaml"],
         joint_limits=limits if limits.is_file() else None,
+        source_yaml=source if source.is_file() else None,
     )

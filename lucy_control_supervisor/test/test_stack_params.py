@@ -64,7 +64,9 @@ def test_the_cache_is_refreshed_only_when_the_package_is_known(
 ):
     calls = []
     monkeypatch.setattr(
-        stack_params, "ensure_generated", lambda d, root: calls.append((d, root))
+        stack_params,
+        "ensure_generated",
+        lambda d, root: calls.append((d, root)) or SimpleNamespace(source_yaml=None),
     )
     Params(config_dir=str(hardware))._cfg()
     Params(config_dir=str(hardware), package_root=str(tmp_path / "pkg"))._cfg()
@@ -76,13 +78,21 @@ def test_an_empty_ros2_control_file_falls_back_to_the_inmoov_one(hardware):
     assert cfg.ros2_control_file == "inmoov_ros2_control.xacro"
 
 
-def test_uncalibrated_actuators_tolerate_missing_or_broken_yaml(tmp_path):
+def test_a_missing_or_broken_hardware_file_counts_as_uncalibrated(tmp_path):
     assert uncalibrated_actuators(None) == []
-    assert uncalibrated_actuators(tmp_path) == []
-    (tmp_path / "active.yaml").write_text("[: broken", encoding="utf-8")
-    assert uncalibrated_actuators(tmp_path) == []
-    (tmp_path / "active.yaml").write_text("- a list\n", encoding="utf-8")
-    assert uncalibrated_actuators(tmp_path) == []
+    active = tmp_path / "active.yaml"
+    assert uncalibrated_actuators(active) != []
+    active.write_text("[: broken", encoding="utf-8")
+    assert uncalibrated_actuators(active) != []
+    active.write_text("- a list\n", encoding="utf-8")
+    assert uncalibrated_actuators(active) != []
+
+
+def test_without_a_package_the_hardware_file_is_active_yaml(tmp_path, hardware):
+    cfg = Params(config_dir=str(hardware))._cfg()
+    assert cfg.source_yaml is None
+    assert cfg.hardware_yaml == hardware / "active.yaml"
+    assert Params(config_dir="")._cfg().hardware_yaml is None
 
 
 def test_calibration_message_points_to_the_wizard_only_with_the_bridge(tmp_path):

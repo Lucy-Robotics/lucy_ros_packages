@@ -10,6 +10,7 @@ import shutil
 
 from lucy_config_generator.data_dir import generated_dir_for
 from lucy_config_generator.data_dir import hardware_dir
+from lucy_config_generator.definition import generation_source
 from lucy_config_generator.definition import seeded_text
 from lucy_config_generator.ensure import ensure_generated
 from lucy_config_generator.ensure import STAMP_FILE
@@ -59,6 +60,21 @@ def test_an_empty_cache_is_generated_from_an_uncalibrated_active_yaml(robot):
     assert files.controllers_yaml.is_file()
     assert (files.ros2_control_dir / STAMP_FILE).is_file()
     assert "limit_min" in files.ros2_control_xacro.read_text(encoding="utf-8")
+
+
+def test_the_generation_source_is_kept_in_the_cache(robot):
+    config_dir, root = robot
+    files = ensure_generated(config_dir, root)
+    source = generation_source(config_dir, root, root.name)
+    assert files.source_yaml == generated_dir_for(config_dir) / "source.yaml"
+    assert files.source_yaml.read_text(encoding="utf-8") == source
+
+
+def test_a_deleted_source_is_written_again(robot):
+    config_dir, root = robot
+    files = ensure_generated(config_dir, root)
+    files.source_yaml.unlink()
+    assert ensure_generated(config_dir, root).source_yaml.is_file()
 
 
 def test_nothing_is_regenerated_while_inputs_hold(robot):

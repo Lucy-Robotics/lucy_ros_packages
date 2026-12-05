@@ -22,6 +22,7 @@ from .generate import generate
 from .generated_files import generated_files
 from .generated_files import GeneratedFiles
 from .generated_files import JOINT_LIMITS_FILE
+from .generated_files import SOURCE_FILE
 from .limits import urdf_limits_from_config
 from .robot_paths import robot_description_paths
 from .robot_paths import stock_limits_file
@@ -120,7 +121,9 @@ def ensure_generated(
             else ""
         )
         outputs = _expected_outputs(out_dir, names)
-        if current == stamp and all(p.is_file() for p in outputs):
+        source_file = out_dir / SOURCE_FILE
+        if current == stamp and all(p.is_file() for p in [*outputs, source_file]):
+            atomic_write_text(source_file, source_text)
             return generated_files(config_dir, names)
 
         stamp_file.unlink(missing_ok=True)
@@ -142,5 +145,6 @@ def ensure_generated(
             )
             for path in outputs:
                 os.replace(tmp_dir / path.name, path)
+        atomic_write_text(source_file, source_text)
         atomic_write_text(stamp_file, stamp + "\n")
     return generated_files(config_dir, names)

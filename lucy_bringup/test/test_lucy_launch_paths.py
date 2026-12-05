@@ -43,8 +43,8 @@ def robot(mod, tmp_path, monkeypatch):
     (root / "config" / "robot_definition.yaml").write_text("robot_name: arm\n")
     seen = []
 
-    def ensure(config_dir, robot_root):
-        seen.append((config_dir, robot_root))
+    def ensure(config_dir, robot_root, robot_package=""):
+        seen.append((config_dir, robot_root, robot_package))
         out = config_dir.parent / "generated"
         return GeneratedFiles(out, "arm.xacro", out / "ctrl.yaml", None)
 
@@ -70,8 +70,8 @@ def test_launch_points_the_stack_at_the_regenerated_cache(mod, robot, tmp_path):
     root, seen = robot
     config_dir = tmp_path / "user" / "hardware"
     cfg = resolved(mod, config_dir=str(config_dir))
-    assert seen == [(config_dir, root)]
-    assert (config_dir / "active.yaml").is_file()
+    assert seen == [(config_dir, root, "arm_urdf")]
+    assert not config_dir.exists()
     assert cfg["config_dir"] == str(config_dir)
     assert cfg["controllers_yaml"] == str(tmp_path / "user" / "generated" / "ctrl.yaml")
     assert "ros2_control_file:=arm.xacro" in cfg["generated_xacro_args"]
