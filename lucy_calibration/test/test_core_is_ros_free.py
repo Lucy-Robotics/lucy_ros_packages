@@ -20,7 +20,7 @@ ROS_ONLY = {
     "launch",
     "launch_ros",
 }
-PIPELINE = {"src", "lucy_config_pipeline"}
+PIPELINE = {"lucy_config_pipeline"}
 CORE_FILES = sorted(
     p
     for p in PACKAGE_DIR.rglob("*.py")
