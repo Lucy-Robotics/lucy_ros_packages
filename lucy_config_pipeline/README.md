@@ -10,6 +10,15 @@ Service/action layer for the hardware config workflow.
 - Validation (schema + URDF cross-check)
 - `ConfigurePipeline` action phases: **validate → generate → build → flash → reload**
 
+### Layout
+
+- `lucy_config_pipeline/core/`: pure Python, no ROS import. `core/pipeline/` holds the phases (validate, generate, build, flash), `core/validation.py` the schema and URDF checks.
+- `lucy_config_pipeline/ros/`: the nodes (config services, client registry, robot select, power monitor) and the `ConfigurePipeline` action server, which only adapts ROS types to the core.
+
+`core.pipeline.execute.run_pipeline(request, *, paths, config_store, progress, reload, wait_uptime, build_timeout_seconds, log_error)` runs the phases and returns a `PipelineResult`. `request` is a `PipelineRequest`, `paths` a `PipelinePaths`, and `progress`, `reload`, `wait_uptime` and `log_error` are callbacks, so it runs without rclpy.
+
+The config store (`ConfigStore`) comes from `lucy_calibration`, which owns the truth dir and its seeding. This package depends on `lucy_calibration`, which depends on `lucy_config_generator`.
+
 ### Phases
 
 | # | Phase | Always runs? | What it does |
