@@ -8,15 +8,11 @@ from pathlib import Path
 import subprocess
 import threading
 import time
-from typing import TYPE_CHECKING
 
 from .selection import board_build_plan
 from .selection import is_mega_board
 from .selection import mega_artifact_dir
 from .selection import resolve_firmware_paths
-
-if TYPE_CHECKING:
-    from rclpy.node import Node
 
 
 def run_flash_phase(
@@ -29,7 +25,7 @@ def run_flash_phase(
     picotool_timeout_seconds: int,
     usb_wait_seconds: int,
     uptime_wait_seconds: int,
-    node: Node | None,
+    wait_uptime: Callable[[str, float], bool] | None,
     feedback: Callable[..., None],
     log_error: Callable[[str], None],
     locks: ExitStack | None = None,
@@ -40,8 +36,8 @@ def run_flash_phase(
     Only boards present in ``boards_built_ok`` are considered. Boards without a
     non-empty ``serial_id`` are skipped (not counted as failure).
 
-    After USB serial re-enumeration, optionally waits for ``std_msgs/Int32`` on
-    the board uptime topic (see ``_uptime_topic``) when ``node`` is set.
+    After USB serial re-enumeration, optionally waits for an uptime message on
+    the board uptime topic (see ``_uptime_topic``) when ``wait_uptime`` is set.
 
     Returns ``(failed_board_ids, flashed_board_ids)`` in stable board order.
     """
@@ -143,7 +139,7 @@ def run_flash_phase(
                     f"USB serial did not become ready within {usb_wait_seconds}s "
                     f"(board {board})"
                 )
-            if node is not None and uptime_wait_seconds > 0:
+            if wait_uptime is not None and uptime_wait_seconds > 0:
                 topic = _uptime_topic(boards_entry)
                 feedback(
                     phase="flash",
@@ -151,7 +147,7 @@ def run_flash_phase(
                     detail=f"waiting for uptime on {topic} (up to {uptime_wait_seconds}s)",
                     board=board,
                 )
-                if not _wait_uptime_message(node, topic, float(uptime_wait_seconds)):
+                if not wait_uptime(topic, float(uptime_wait_seconds)):
                     raise TimeoutError(
                         f"no uptime message on {topic!r} within {uptime_wait_seconds}s "
                         f"(board {board})"
@@ -183,7 +179,7 @@ def run_flash_phase(
 
 
 def _uptime_topic(boards_entry: dict) -> str:
-    """Resolve absolute ROS 2 topic for ``std_msgs/msg/Int32`` uptime ticks."""
+    """Resolve the absolute uptime topic name."""
     raw = boards_entry.get("topic_uptime")
     if isinstance(raw, str):
         t = raw.strip()
@@ -193,19 +189,6 @@ def _uptime_topic(boards_entry: dict) -> str:
     if env:
         return env if env.startswith("/") else f"/{env}"
     return "/uptime_publisher"
-
-
-def _wait_uptime_message(node: Node, topic: str, timeout_sec: float) -> bool:
-    """
-    Wait for one ``std_msgs/msg/Int32`` on ``topic`` within ``timeout_sec``.
-
-    Returns True if a message was received, False on timeout.
-    """
-    from rclpy.wait_for_message import wait_for_message
-    from std_msgs.msg import Int32
-
-    ok, _msg = wait_for_message(Int32, node, topic, time_to_wait=timeout_sec)
-    return bool(ok)
 
 
 MEGA_USB_ID = (0x2341, 0x0042)

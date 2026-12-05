@@ -5,42 +5,20 @@
 from __future__ import annotations
 
 from pathlib import Path
-from types import SimpleNamespace
 
 from lucy_config_generator.uncalibrated import UncalibratedError
+from lucy_config_pipeline.core.pipeline import execute
+from lucy_config_pipeline.core.pipeline import render_phase
+from lucy_config_pipeline.core.pipeline.models import PipelinePaths
+from lucy_config_pipeline.core.pipeline.request import PipelineRequest
+from lucy_config_pipeline.core.validation import ValidationReport
 import pytest
-
-pytest.importorskip("lucy_msgs")
-
-from lucy_config_pipeline.core.pipeline import execute  # noqa: E402,I100
-from lucy_config_pipeline.core.pipeline.models import PipelinePaths  # noqa: E402
-from lucy_config_pipeline.core.validation import ValidationReport  # noqa: E402
 
 DATA = {"boards": {"b1": {}}, "actuators": []}
 
 
-class Goal:
-    def __init__(self, **flags):
-        request = {
-            "mapping_file": "",
-            "boards_to_flash": [],
-            "simulation_only": False,
-            "build_only": False,
-            "dry_run": True,
-        }
-        self.request = SimpleNamespace(**{**request, **flags})
-        self.aborted = False
-        self.succeeded = False
-        self.feedbacks = []
-
-    def abort(self):
-        self.aborted = True
-
-    def succeed(self):
-        self.succeeded = True
-
-    def publish_feedback(self, fb):
-        self.feedbacks.append(fb.phase)
+def request(**flags) -> PipelineRequest:
+    return PipelineRequest(**{"dry_run": True, **flags})
 
 
 class Store:
@@ -70,12 +48,12 @@ def calls(monkeypatch):
     monkeypatch.setattr(execute, "validate_schema", lambda text: dict(DATA))
     monkeypatch.setattr(execute, "urdf_crosscheck", lambda *a: ValidationReport([], []))
     monkeypatch.setattr(
-        execute,
+        render_phase,
         "generate_to_dir",
         lambda paths, **kw: seen["generate"].append(kw["targets"]),
     )
     monkeypatch.setattr(
-        execute, "ensure_generated", lambda *a: seen["ensure"].append(a)
+        render_phase, "ensure_generated", lambda *a: seen["ensure"].append(a)
     )
     monkeypatch.setattr(
         execute,
@@ -86,18 +64,16 @@ def calls(monkeypatch):
     return seen
 
 
-def run(goal: Goal, paths: PipelinePaths):
+def run(req: PipelineRequest, paths: PipelinePaths, reload=None):
     errors = []
     return (
-        execute.run_execute(
-            goal,
-            node=None,
-            store=Store(),
+        execute.run_pipeline(
+            req,
             paths=paths,
-            reload_client=None,
-            reload_service="/reload",
-            reload_timeout_seconds=0.0,
-            reload_restart_timeout_seconds=0.0,
+            config_store=Store(),
+            progress=lambda **_kw: None,
+            reload=reload,
+            wait_uptime=None,
             build_timeout_seconds=1,
             log_error=errors.append,
         ),
@@ -107,9 +83,8 @@ def run(goal: Goal, paths: PipelinePaths):
 
 def test_missing_urdf_aborts_before_rendering(paths, calls):
     paths.urdf_xacro.unlink()
-    goal = Goal()
-    result, _ = run(goal, paths)
-    assert goal.aborted and not result.success
+    result, _ = run(request(), paths)
+    assert not result.success
     assert str(paths.urdf_xacro) in result.message
     assert calls["generate"] == []
 
@@ -118,9 +93,8 @@ def test_urdf_crosscheck_errors_abort_validation(paths, calls, monkeypatch):
     monkeypatch.setattr(
         execute, "urdf_crosscheck", lambda *a: ValidationReport(["no joint j9"], [])
     )
-    goal = Goal()
-    result, _ = run(goal, paths)
-    assert goal.aborted
+    result, _ = run(request(), paths)
+    assert not result.success
     assert result.message == "validation failed"
     assert any("no joint j9" in e for e in result.errors)
     assert calls["generate"] == []
@@ -133,52 +107,39 @@ def test_uncalibrated_hardware_run_aborts_with_the_missing_joints(
         raise UncalibratedError("j1 has no physical limits")
 
     monkeypatch.setattr(execute, "require_firmware_limits", refuse)
-    goal = Goal()
-    result, _ = run(goal, paths)
-    assert goal.aborted
+    result, _ = run(request(), paths)
+    assert not result.success
     assert result.message == "calibration requise"
     assert any("j1 has no physical limits" in e for e in result.errors)
     assert calls["generate"] == []
 
 
 def test_hardware_run_checks_limits_of_every_board_when_none_selected(paths, calls):
-    run(Goal(), paths)
+    run(request(), paths)
     assert calls["limits"] == [["b1"]]
 
 
 def test_simulation_run_skips_the_calibration_gate(paths, calls):
-    goal = Goal(simulation_only=True)
-    result, _ = run(goal, paths)
+    result, _ = run(request(simulation_only=True), paths)
     assert calls["limits"] == []
-    assert result.success and goal.succeeded
+    assert result.success
     assert calls["generate"] == [{"ros2_control", "controllers"}]
 
 
 def test_dry_run_leaves_the_generated_cache_alone(paths, calls):
-    result, _ = run(Goal(simulation_only=True), paths)
+    result, _ = run(request(simulation_only=True), paths)
     assert result.success
     assert calls["ensure"] == []
 
 
-class OfflineReload:
-    def wait_for_service(self, timeout_sec):
-        return False
-
-
 def test_applied_run_refreshes_the_generated_cache_before_reload(paths, calls):
-    goal = Goal(simulation_only=True, dry_run=False)
-    result = execute.run_execute(
-        goal,
-        node=None,
-        store=Store(),
-        paths=paths,
-        reload_client=OfflineReload(),
-        reload_service="/reload",
-        reload_timeout_seconds=0.0,
-        reload_restart_timeout_seconds=0.0,
-        build_timeout_seconds=1,
-        log_error=print,
+    order = []
+    calls["ensure"].clear()
+    result, _ = run(
+        request(simulation_only=True, dry_run=False),
+        paths,
+        reload=lambda: order.append(list(calls["ensure"])) or (False, "offline"),
     )
-    assert calls["ensure"] == [(paths.config_dir, paths.robot_root)]
-    assert goal.aborted
-    assert result.message == "service /reload not available"
+    assert order == [[(paths.config_dir, paths.robot_root)]]
+    assert not result.success
+    assert result.message == "offline"

@@ -13,7 +13,12 @@ from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.node import Node
 from std_srvs.srv import Trigger
 
-from ..core.pipeline.execute import run_execute
+from .pipeline_msgs import feedback_publisher
+from .pipeline_msgs import request_from_goal
+from .pipeline_msgs import result_to_msg
+from .reload_client import make_reload
+from .uptime_wait import make_wait_uptime
+from ..core.pipeline.execute import run_pipeline
 from ..core.pipeline.models import PipelinePaths
 
 
@@ -68,18 +73,29 @@ class PipelineActionServer(Node):
 
     def _execute(self, goal_handle):
         try:
-            return run_execute(
-                goal_handle,
-                node=self,
-                store=self._store,
+            progress = feedback_publisher(goal_handle)
+            result = run_pipeline(
+                request_from_goal(goal_handle.request),
                 paths=self._paths,
-                reload_client=self._reload_client,
-                reload_service=self._RELOAD_SERVICE,
-                reload_timeout_seconds=self._RELOAD_TIMEOUT_SECONDS,
-                reload_restart_timeout_seconds=self._RELOAD_RESTART_TIMEOUT_SECONDS,
+                config_store=self._store,
+                progress=progress,
+                reload=make_reload(
+                    self._reload_client,
+                    service=self._RELOAD_SERVICE,
+                    timeout_seconds=self._RELOAD_TIMEOUT_SECONDS,
+                    restart_timeout_seconds=self._RELOAD_RESTART_TIMEOUT_SECONDS,
+                    progress=progress,
+                    cancelled=lambda: goal_handle.is_cancel_requested,
+                ),
+                wait_uptime=make_wait_uptime(self),
                 build_timeout_seconds=self._BUILD_TIMEOUT_SECONDS,
                 log_error=self.get_logger().error,
             )
+            if result.success:
+                goal_handle.succeed()
+            else:
+                goal_handle.abort()
+            return result_to_msg(result)
         finally:
             with self._busy_lock:
                 self._busy = False
