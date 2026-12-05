@@ -7,9 +7,9 @@ from datetime import timezone
 import math
 import re
 
+from lucy_calibration.store import ConfigStore
 import yaml
 
-from ...config_store import ConfigStore
 
 IDLE = "idle"
 RECOVERY = "recovery"  # Found an unfinished session at startup.

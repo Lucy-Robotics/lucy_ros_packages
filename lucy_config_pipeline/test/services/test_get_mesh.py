@@ -2,10 +2,10 @@ from pathlib import Path
 import struct
 import zlib
 
+from lucy_calibration.store import ConfigStore
 import pytest
 import rclpy
 from rclpy.callback_groups import ReentrantCallbackGroup
-from src.config_store import ConfigStore
 from src.services.config_services_node import (
     ConfigServicesNode,
     MESH_ENCODING_UTF8,

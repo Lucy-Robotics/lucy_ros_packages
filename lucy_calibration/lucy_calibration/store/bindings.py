@@ -6,8 +6,8 @@ from datetime import datetime
 
 import yaml
 
-from .io import atomic_write_text
-from .io import read_mapping
+from .yaml_io import atomic_write_text
+from .yaml_io import read_mapping
 
 
 class ConfigStoreBindingsMixin:

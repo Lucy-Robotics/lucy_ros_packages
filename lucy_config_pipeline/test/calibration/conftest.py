@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from lucy_calibration.store import ConfigStore
 import pytest
 from src.calibration.firmware_client import FirmwareUnreachable
 from src.calibration.session import Session
 from src.calibration.sim_backend import SimBackend
-from src.config_store import ConfigStore
 
 PROFILE = {
     "host_node": "so_arm",

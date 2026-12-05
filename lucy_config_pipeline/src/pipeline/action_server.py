@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import threading
 
+from lucy_calibration.store import ConfigStore
 from lucy_msgs.action import ConfigurePipeline
 from rclpy.action import ActionServer
 from rclpy.action import CancelResponse
@@ -14,7 +15,6 @@ from std_srvs.srv import Trigger
 
 from .execute import run_execute
 from .models import PipelinePaths
-from ..config_store import ConfigStore
 
 
 class PipelineActionServer(Node):

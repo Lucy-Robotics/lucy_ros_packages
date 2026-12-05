@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 
+from lucy_calibration.store.yaml_io import atomic_write_text
 from lucy_config_generator.calibration import apply_to_text
 from lucy_config_generator.calibration import CalibrationError
 from lucy_config_generator.calibration import homing_offsets_by_actuator
@@ -19,7 +20,6 @@ from .constants import PRESET_NAME
 from .constants import REVIEW
 from .constants import SessionError
 from .constants import TEMPLATE_PRESET
-from ...config_store.io import atomic_write_text
 
 
 class SessionApplyMixin:

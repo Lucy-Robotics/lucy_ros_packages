@@ -2,9 +2,9 @@ import base64
 from pathlib import Path
 import zlib
 
+from lucy_calibration.store import ConfigStore
 import pytest
 import rclpy
-from src.config_store import ConfigStore
 from src.services import config_services_node as csn
 
 GLB = b"glTF\x02\x00\x00\x00binary\xff\x00payload"

@@ -5,6 +5,7 @@ from pathlib import Path
 import zlib
 
 from ament_index_python.packages import get_package_share_directory
+from lucy_calibration.store import ConfigStore
 from lucy_config_generator.motors import motors_used
 from lucy_msgs.srv import ActivateConfig
 from lucy_msgs.srv import DeleteConfig
@@ -18,7 +19,6 @@ from rclpy.node import Node
 import yaml
 
 from .mesh_glb import glb_beside
-from ..config_store import ConfigStore
 from ..error_format import format_error_lines
 from ..validation import parse_yaml_text
 from ..validation import urdf_crosscheck

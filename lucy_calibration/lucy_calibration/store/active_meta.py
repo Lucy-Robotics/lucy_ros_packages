@@ -6,7 +6,7 @@ from lucy_config_generator.root_blocks import read_root_block
 from lucy_config_generator.seeding import META_KEY
 from lucy_config_generator.seeding import with_meta
 
-from .io import atomic_write_text
+from .yaml_io import atomic_write_text
 
 
 class ConfigStoreActiveMetaMixin:
