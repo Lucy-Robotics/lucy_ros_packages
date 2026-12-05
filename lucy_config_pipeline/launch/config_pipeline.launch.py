@@ -43,7 +43,7 @@ def generate_launch_description() -> LaunchDescription:
 
     # Separate process for the same reason. Robots with no calibration profile just idle.
     calibration_node = Node(
-        package="lucy_config_pipeline",
+        package="lucy_calibration",
         executable="calibration_node",
         output="screen",
         parameters=[

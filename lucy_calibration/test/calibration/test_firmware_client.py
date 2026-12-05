@@ -6,11 +6,11 @@ import json
 import socket
 import threading
 
+from lucy_calibration.firmware_client import FirmwareBackend
+from lucy_calibration.firmware_client import FirmwareUnreachable
+from lucy_calibration.firmware_client import records_argument
+from lucy_calibration.firmware_client import socket_path
 import pytest
-from src.calibration.firmware_client import FirmwareBackend
-from src.calibration.firmware_client import FirmwareUnreachable
-from src.calibration.firmware_client import records_argument
-from src.calibration.firmware_client import socket_path
 
 
 def test_socket_path_follows_the_firmware(monkeypatch, tmp_path):

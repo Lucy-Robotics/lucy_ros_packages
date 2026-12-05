@@ -141,17 +141,6 @@ for every node it starts. The resolution lives in `lucy_config_generator.data_di
 - **Start over**: `rm -r ~/.local/share/lucy/robots/<robot_package>`, then recalibrate.
   `rm -r ~/.cache/lucy` is always safe. Configs from before this layout are not migrated.
 
-## Calibration (`calibration_node`)
+## Calibration
 
-For robots whose package has a `config/hardware/calibration_profile.yaml`; the others just idle.
-
-- `/lucy/calibration/command` (`lucy_msgs/srv/CalibrationCommand`), `/lucy/calibration/status`
-  (latched JSON): the wizard's session. See `src/calibration/session.py`.
-- `/lucy/hardware_identity` (`lucy_msgs/srv/GetHardwareIdentity`): which arm is connected, and
-  whether it may be driven.
-- `/lucy/control_lock` (`lucy_msgs/srv/ControlLock`, on the client registry): while held,
-  nobody can take control. Held during a session, and while a real arm isn't identified.
-
-With `real:=true` it reaches the servos only through the host firmware's maintenance socket;
-with `real:=false` it drives a simulated arm. Every EEPROM change is journaled first to
-`hardware/.calibration_session.yaml`, so an interrupted session can be restored.
+The calibration wizard and arm identification run in `calibration_node`, owned by `lucy_calibration`. The launch file starts it next to the pipeline nodes.

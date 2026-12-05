@@ -15,8 +15,13 @@ setup(
     zip_safe=True,
     maintainer="Lucy Robotics Team",
     maintainer_email="contact@lucy-robotics.com",
-    description="Calibration config store and rules for the Lucy robot.",
+    description="Calibration config store, rules, session and node for the Lucy robot.",
     license="GPL-3.0",
+    entry_points={
+        "console_scripts": [
+            "calibration_node = lucy_calibration.ros.calibration_node:main",
+        ],
+    },
     extras_require={
         "test": [
             "pytest",

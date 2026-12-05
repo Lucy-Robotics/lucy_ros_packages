@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
+from lucy_calibration.session import IDLE
+from lucy_calibration.session import MID_POSE
+from lucy_calibration.session import RECOVERY
+from lucy_calibration.session import REVIEW
+from lucy_calibration.session import VERIFY_DRIVE
 from session_support import apply_all
 from session_support import code_of
 from session_support import patch_status
-from src.calibration.session import IDLE
-from src.calibration.session import MID_POSE
-from src.calibration.session import RECOVERY
-from src.calibration.session import REVIEW
-from src.calibration.session import VERIFY_DRIVE
 
 
 def test_homing_journals_old_values_before_touching_the_eeprom(session, arm, store):
