@@ -90,11 +90,14 @@ def main() -> None:
     executor.add_node(action_node)
     try:
         executor.spin()
+    except (KeyboardInterrupt, rclpy.executors.ExternalShutdownException):
+        pass
     finally:
         executor.shutdown()
         services_node.destroy_node()
         action_node.destroy_node()
-        rclpy.shutdown()
+        if rclpy.ok():
+            rclpy.shutdown()
 
 
 if __name__ == "__main__":
