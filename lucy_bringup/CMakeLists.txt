@@ -50,6 +50,12 @@ if(BUILD_TESTING)
   ament_add_pytest_test(test_rosbridge_port test/test_rosbridge_port.py
     TIMEOUT 120
   )
+  ament_add_pytest_test(test_android_fast_cores test/test_android_fast_cores.py
+    TIMEOUT 120
+  )
+  ament_add_pytest_test(test_keep_on_cores test/test_keep_on_cores.py
+    TIMEOUT 120
+  )
 endif()
 
 ament_package()
