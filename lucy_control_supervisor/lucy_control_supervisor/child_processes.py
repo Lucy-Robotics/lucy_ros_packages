@@ -75,6 +75,7 @@ class ChildProcesses:
                 child.tail.append(text)
                 if child.kind == "bridge":
                     self._logger.info(f"[{name}] {text}")
+                    self._hardware.note_bridge_line(name, text)
                 else:
                     self._logger.debug(f"[{name}] {text}")
         except (OSError, ValueError):
@@ -86,6 +87,10 @@ class ChildProcesses:
             code = popen.poll()
         if code and not child.stopping:
             self._logger.error(f"{name} exited with code {code}")
+            if child.kind == "bridge":
+                self._hardware.set_unreachable(
+                    name, f"its mcu_bridge exited (code {code})"
+                )
             for text in child.tail:
                 self._logger.error(f"[{name}] {text}")
 

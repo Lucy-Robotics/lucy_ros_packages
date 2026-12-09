@@ -28,10 +28,14 @@ the busy port forever.
 """
 
 import os
+from pathlib import Path
+import shlex
 import socket
+import sys
 
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
+from launch.actions import GroupAction
 from launch.actions import IncludeLaunchDescription
 from launch.actions import LogInfo
 from launch.actions import OpaqueFunction
@@ -41,7 +45,11 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import EnvironmentVariable
 from launch.substitutions import LaunchConfiguration
 from launch.substitutions import PathJoinSubstitution
+from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from android_fast_cores import android_fast_cores  # noqa: E402, I100
 
 DEFAULT_ROSBRIDGE_ADDRESS = "127.0.0.1"
 ROSBRIDGE_ADDRESS = LaunchConfiguration(
@@ -126,6 +134,17 @@ def _derive_real(context):
     return [SetLaunchConfiguration("real", "true" if mode == "real" else "false")]
 
 
+def _pinned_on_android(rosbridge):
+    cores = android_fast_cores()
+    if not cores:
+        return rosbridge
+    keep_on_cores = Path(__file__).resolve().parent / "keep_on_cores.py"
+    prefix = shlex.join([sys.executable, str(keep_on_cores), ",".join(map(str, cores))])
+    return GroupAction(
+        [SetLaunchConfiguration("launch-prefix", prefix), rosbridge], scoped=True
+    )
+
+
 def generate_launch_description():
     robot_package_arg = DeclareLaunchArgument(
         "robot_package",
@@ -208,6 +227,28 @@ def generate_launch_description():
         ],
     )
 
+    hardware_discovery_launch = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            [
+                PathJoinSubstitution(
+                    [
+                        FindPackageShare("lucy_hardware_discovery"),
+                        "launch",
+                        "hardware_discovery.launch.py",
+                    ]
+                )
+            ]
+        ),
+    )
+
+    kinematics = Node(
+        package="lucy_kinematics", executable="kinematics_node", output="screen"
+    )
+
+    eye_leds = Node(
+        package="lucy_eye_leds", executable="eye_leds_node", output="screen"
+    )
+
     return LaunchDescription(
         [
             robot_package_arg,
@@ -216,7 +257,10 @@ def generate_launch_description():
             mode_arg,
             OpaqueFunction(function=_select_rosbridge_port),
             OpaqueFunction(function=_derive_real),
-            rosbridge,
+            _pinned_on_android(rosbridge),
             config_pipeline_launch,
+            hardware_discovery_launch,
+            kinematics,
+            eye_leds,
         ]
     )

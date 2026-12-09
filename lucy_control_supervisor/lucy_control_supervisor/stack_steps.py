@@ -15,6 +15,7 @@ from lucy_control_supervisor.bridge_launch import BridgeLauncher
 from lucy_control_supervisor.child_processes import _ManagedProc
 from lucy_control_supervisor.child_processes import ChildProcesses
 from lucy_control_supervisor.controller_spawner import ControllerSpawner
+from lucy_control_supervisor.hardware_warnings import HardwareWarnings
 from lucy_control_supervisor.node_exec import node_argv
 from lucy_control_supervisor.stack_config import _StackConfig
 import yaml
@@ -31,8 +32,12 @@ class StackRunner(ChildProcesses, BridgeLauncher, ControllerSpawner):
         run=subprocess.run,
         graph=None,
         sleep=time.sleep,
+        hardware: HardwareWarnings | None = None,
     ) -> None:
         self._logger = logger
+        self._hardware = hardware or HardwareWarnings(
+            lambda _warnings, _unreachable: None
+        )
         self._popen = popen
         self._run = run
         self._graph = graph

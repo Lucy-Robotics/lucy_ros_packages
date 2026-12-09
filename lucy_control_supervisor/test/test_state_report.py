@@ -121,10 +121,10 @@ def test_torque_follows_the_active_client_on_every_torque_controller(host):
     )
     host._bind_torque_controllers(host._run.cfg)
     host._bind_torque_controllers(host._run.cfg)
-    pub, count = host._torque_pubs["torque"]
-    assert (pub.topic, count, list(host._torque_pubs)) == (
+    pub, joints = host._torque_pubs["torque"]
+    assert (pub.topic, joints, list(host._torque_pubs)) == (
         "/torque/commands",
-        2,
+        ["a", "b"],
         ["torque"],
     )
     host._on_active_client(String(data="panel-1"))
@@ -136,3 +136,17 @@ def test_torque_is_not_bound_in_gazebo(tmp_path):
     host = Host(tmp_path / "state", cfg=stack_config(tmp_path, use_gazebo_sim=True))
     host._bind_torque_controllers(host._run.cfg)
     assert host._torque_pubs == {}
+
+
+def test_disabled_joints_stay_limp_with_control_robot_on(host):
+    host._run.cfg.controllers_yaml.write_text(
+        "torque:\n  ros__parameters:\n    interface_name: torque_enable\n"
+        "    joints: [a, b]\n"
+    )
+    host._bind_torque_controllers(host._run.cfg)
+    pub, _joints = host._torque_pubs["torque"]
+    host._on_active_client(String(data="panel-1"))
+    host._on_disabled_joints(String(data='["b"]'))
+    host._on_disabled_joints(String(data="not json"))
+    host._on_disabled_joints(String(data='{"b": 1}'))
+    assert [list(m.data) for m in pub.sent] == [[1.0, 1.0], [1.0, 0.0]]

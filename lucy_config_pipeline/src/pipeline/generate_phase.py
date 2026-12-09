@@ -50,11 +50,13 @@ def install_firmware_outputs(paths: PipelinePaths, out_dir: Path, data: dict) ->
     if not str(data.get("firmware", {}).get("source_dir", "")).strip():
         return
     fw = resolve_firmware_paths(data, paths.workspace_src, paths.firmware_dir)
-    c_files = list(out_dir.glob("config_*.c"))
-    if c_files:
+    tables = [
+        f for pattern in ("config_*.c", "config_*.yaml") for f in out_dir.glob(pattern)
+    ]
+    if tables:
         fw_cfg_dir = fw.source_dir / "config"
         fw_cfg_dir.mkdir(parents=True, exist_ok=True)
-        for cfile in c_files:
+        for cfile in tables:
             shutil.copy2(cfile, fw_cfg_dir / cfile.name)
     mega_dir = mega_artifact_dir(fw)
     for board_id, board in (data.get("boards") or {}).items():

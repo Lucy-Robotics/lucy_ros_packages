@@ -3,6 +3,7 @@ import time
 import pytest
 import rclpy
 from src.services.client_registry_node import ClientRegistryNode
+from src.services.client_registry_node import DYNAMIC_JOINT_STATES_TOPIC
 from src.services.client_registry_node import NO_SERVO_POWER
 from src.services.client_registry_node import SOCKET_DROP_GRACE_S
 from std_msgs.msg import Int32
@@ -250,3 +251,19 @@ class TestServoPower:
         )
 
         assert node._active_client == "cp_1"
+
+
+def _listens_to_dynamic_joint_states(node):
+    return any(s.topic_name == DYNAMIC_JOINT_STATES_TOPIC for s in node.subscriptions)
+
+
+def test_mock_skips_the_dynamic_joint_states_stream(rclpy_init_shutdown):
+    node = ClientRegistryNode(hardware=False)
+    try:
+        assert not _listens_to_dynamic_joint_states(node)
+    finally:
+        node.destroy_node()
+
+
+def test_hardware_reads_the_dynamic_joint_states_stream(node):
+    assert _listens_to_dynamic_joint_states(node)

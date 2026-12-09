@@ -79,6 +79,7 @@ class Host(
         self._torque_lock = threading.Lock()
         self._torque_pubs = {}
         self._torque_enabled = False
+        self._disabled_joints = frozenset()
         self._recover_count = 0
         self._recover_attempt, self._recover_at = 0, None
         self._degraded, self._degraded_reason = False, ""
