@@ -1,143 +1,126 @@
 """Startup waits on the ROS graph rather than on fixed sleeps."""
 
+import json
 from pathlib import Path
 import time
 
-SRC = (
-    Path(__file__).resolve().parents[1]
-    / "lucy_control_supervisor"
-    / "supervisor_node.py"
-).read_text()
+import pytest
 
+from stack_harness import build_stack_harness
+from stack_harness import starts
 
-def test_no_fixed_sleep_in_startup():
-    # Startup waits on the graph; a fixed sleep would be a guess at someone
-    # else's readiness.
-    assert "time.sleep(1.0)" not in SRC
-
-
-def test_controller_manager_is_waited_for_before_handing_off():
-    """Supervisor waits for CM before spawning (spawners hold a global lock)."""
-    assert "/controller_manager/list_controllers" in SRC
-    start_cm = SRC.index("def _start_cm")
-    next_method = SRC.index("def _restart_stack")
-    assert "_service_available" in SRC[start_cm:next_method]
-    assert "_spawn_controllers" in SRC[start_cm:next_method]
-    assert "self._spawn_controllers(cfg)" in SRC
+_PKG = Path(__file__).resolve().parents[1] / "lucy_control_supervisor"
+SRC = "".join(
+    (_PKG / name).read_text() for name in ("supervisor_node.py", "startup_steps.py")
+)
 
 
 def test_torque_commands_wait_for_dds_match_after_spawn():
     """Volatile ~/commands needs a subscriber before the latched Control Robot flag is sent."""
     assert "TORQUE_MATCH_TIMEOUT_S" in SRC
-    assert "_publish_torque_after_match" in SRC
-    assert "wait_for_torque_match" in SRC
-
-
-def test_robot_state_publisher_is_waited_for_by_topic():
-    assert 'count_publishers("/robot_description")' in SRC
-
-
-def test_urdf_params_file_is_unlinked_with_its_child():
-    """Cleanup is tied to the child, not to a graph condition.
-
-    robot_state_publisher reads the file while constructing. Removing it as soon
-    as /robot_description has a publisher deletes it under a still-starting child
-    whenever some other node is already publishing.
-    """
-    assert "cleanup_paths=(params_file,)" in SRC
-    assert "os.unlink(path)" in SRC
+    assert "torque_publishers_matched" in SRC
 
 
 def test_waits_are_bounded():
     assert "READY_TIMEOUT_S" in SRC
 
 
-def test_discovery_settle_is_kept():
-    """The absence of a foreign controller_manager cannot be waited for."""
+def test_discovery_settle_is_kept_as_a_deadline_not_a_sleep():
     assert "DISCOVERY_SETTLE_S" in SRC
+    assert "sleep(" not in SRC
 
 
-class _FakeGraph:
-
-    def __init__(self, appear_after=0.0):
-        self._deadline = time.time() + appear_after
-
-    def get_service_names_and_types(self):
-        if time.time() < self._deadline:
-            return [("/other/service", ["x"])]
-        return [("/controller_manager/list_controllers", ["x"])]
+@pytest.fixture
+def harness(tmp_path, monkeypatch, make_node):
+    return build_stack_harness(tmp_path, monkeypatch, make_node)
 
 
-def _wait_for(predicate, timeout_s, poll_s=0.01):
-    deadline = time.time() + timeout_s
-    while time.time() < deadline:
-        if predicate():
-            return True
-        time.sleep(poll_s)
-    return predicate()
-
-
-def test_wait_returns_as_soon_as_the_condition_holds():
-    graph = _FakeGraph(appear_after=0.0)
-    started = time.time()
-    ok = _wait_for(
-        lambda: any(
-            n == "/controller_manager/list_controllers"
-            for n, _ in graph.get_service_names_and_types()
-        ),
-        timeout_s=5.0,
-    )
-    assert ok and time.time() - started < 0.5
-
-
-def test_wait_gives_up_at_the_deadline():
-    graph = _FakeGraph(appear_after=99.0)
-    started = time.time()
-    assert (
-        _wait_for(
-            lambda: any(
-                n == "/controller_manager/list_controllers"
-                for n, _ in graph.get_service_names_and_types()
-            ),
-            timeout_s=0.3,
-        )
-        is False
-    )
-    assert time.time() - started < 2.0
-
-
-def test_bridges_stop_after_the_stack_so_torque_off_reaches_the_boards():
-    from types import SimpleNamespace
-
-    from lucy_control_supervisor.supervisor_node import _ManagedProc
-    from lucy_control_supervisor.supervisor_node import ControlSupervisorNode
-
-    order: list[str] = []
-
-    class FakePopen:
-        def __init__(self, name):
-            self.name, self.done = name, False
-
-        def poll(self):
-            return 0 if self.done else None
-
-        def terminate(self):
-            order.append(self.name)
-            self.done = True
-
-    children = [
-        _ManagedProc("rsp", FakePopen("rsp"), "rsp"),
-        _ManagedProc("cm", FakePopen("cm"), "cm"),
-        _ManagedProc("bridge_left", FakePopen("bridge_left"), "bridge"),
+def test_stack_starts_rsp_then_cm_then_bridges_then_spawn(harness):
+    ok, msg = harness.node._restart_stack()
+    assert ok, msg
+    assert msg == "control stack restarted."
+    steps = [e[0] if e[0] in ("xacro", "spawn") else e[1] for e in harness.events]
+    assert steps == [
+        "xacro",
+        "robot_state_publisher",
+        "ros2_control_node",
+        "bridge_exe",
+        "spawn",
     ]
-    node = SimpleNamespace(
-        _children=children,
-        _clear_ready_marker=lambda: None,
-        BRIDGE_DRAIN_S=0.0,
-        TERMINATE_TIMEOUT_S=1.0,
-        get_logger=lambda: SimpleNamespace(warning=print),
-    )
-    node._stop_children = lambda c: ControlSupervisorNode._stop_children(node, c)
-    ControlSupervisorNode._terminate_children(node)
-    assert order == ["cm", "rsp", "bridge_left"]
-    assert node._children == []
+
+
+def test_mock_hardware_skips_the_bridges(harness):
+    harness.cfg.use_mock_hardware = True
+    ok, _ = harness.node._restart_stack()
+    assert ok
+    assert "bridge_exe" not in starts(harness.events)
+    assert starts(harness.events)[-1] == "ros2_control_node"
+    assert harness.events[-1][0] == "spawn"
+
+
+def test_spawn_waits_for_list_controllers(harness):
+    ok, _ = harness.node._restart_stack()
+    assert ok
+    spawn = next(e for e in harness.events if e[0] == "spawn")
+    assert spawn[1] == "/controller_manager/list_controllers"
+
+
+def test_spawn_is_not_launched_before_list_controllers_is_available(harness):
+    graph = harness.graph
+    started = time.monotonic()
+
+    def services():
+        if graph.cm_started and time.monotonic() - started > 0.3:
+            return [("/controller_manager/list_controllers", ["x"])]
+        return [("/other/service", ["x"])]
+
+    graph.get_service_names_and_types = services
+    spawn_times = []
+    run = harness.runner._run
+    harness.runner._run = lambda cmd, **kw: (
+        spawn_times.append(time.monotonic() - started),
+        run(cmd, **kw),
+    )[1]
+    harness.h.node.READY_TIMEOUT_S = 5.0
+    ok, _ = harness.node._restart_stack()
+    assert ok
+    assert spawn_times and spawn_times[-1] >= 0.3
+    state = json.loads(harness.node.state_path.read_text())
+    assert state["state"] == "READY" and state["active"] == 2
+
+
+def test_state_file_carries_cm_pid_and_active_count_once_ready(harness):
+    ok, _ = harness.node._restart_stack()
+    assert ok
+    state = json.loads(harness.node.state_path.read_text())
+    assert state["cm_pid"] == harness.runner.cm_pid() and state["active"] == 2
+
+
+def test_rsp_ready_follows_the_robot_description_publishers(harness):
+    assert harness.runner.rsp_ready() is False
+    harness.runner.start_rsp(harness.cfg, "<robot/>")
+    assert harness.runner.rsp_ready() is True
+
+
+def test_cm_ready_follows_list_controllers(harness):
+    assert harness.runner.cm_ready() is False
+    harness.runner.start_cm(harness.cfg)
+    assert harness.runner.cm_ready() is True
+
+
+def test_urdf_params_file_lives_until_the_child_is_reaped(harness):
+    harness.runner.start_rsp(harness.cfg, "<robot/>")
+    params = Path(harness.popens[0].cmd[-1])
+    assert params.exists()
+    assert harness.runner.rsp_ready()
+    assert params.exists()
+    harness.runner.terminate_children()
+    assert not params.exists()
+
+
+def test_foreign_controller_manager_refuses_to_start(harness):
+    harness.graph.foreign = [("controller_manager", "/")]
+    ok, msg = harness.node._restart_stack()
+    assert not ok
+    assert "/controller_manager" in msg
+    assert starts(harness.events) == []

@@ -11,6 +11,8 @@ import re
 from typing import Any
 
 from lucy_config_generator.motors import motor_spec
+from lucy_config_generator.physical_limits import has_physical_limits
+from lucy_config_generator.physical_limits import PHYSICAL_LIMIT_KEYS
 from lucy_config_generator.plug import header_constraint_errors
 from lucy_config_generator.plug import i2c_device_errors
 from lucy_config_generator.plug import pca_channel_errors
@@ -36,12 +38,8 @@ REQUIRED_ACTUATOR = (
     "board",
     "physical_pin",
     "servo_type",
-    "offset",
     "direction",
     "scale",
-    "limit_min",
-    "limit_max",
-    "default",
     "enabled",
 )
 # Rejected when present; use REQUIRED_ACTUATOR keys (radians) instead.
@@ -377,8 +375,8 @@ def _validate_pca_board_actuators(
             try:
                 lo, hi = float(actuator["limit_min"]), float(actuator["limit_max"])
             except Exception:
-                continue
-            if not 0.0 <= lo <= hi <= math.pi:
+                lo = hi = None
+            if lo is not None and not 0.0 <= lo <= hi <= math.pi:
                 errors.append(
                     f"actuator {aid}: limits [{lo}, {hi}] must stay within 0..pi "
                     "(0..180 deg servo travel on i2c_pwm_only boards)"
@@ -478,11 +476,20 @@ def _validate_actuator(
         errors.append(f"actuator {aid}: invalid servo_type {servo_type!r}")
         valid = False
 
-    try:
-        float(actuator["offset"])
-    except Exception:
-        errors.append(f"actuator {aid}: offset must be numeric")
+    present = [k for k in PHYSICAL_LIMIT_KEYS if k in actuator]
+    if present and len(present) != len(PHYSICAL_LIMIT_KEYS):
+        missing = [k for k in PHYSICAL_LIMIT_KEYS if k not in actuator]
+        errors.append(
+            f"actuator {aid}: missing {', '.join(missing)} "
+            f"({' / '.join(PHYSICAL_LIMIT_KEYS)} go together)"
+        )
         valid = False
+    elif present:
+        try:
+            float(actuator["offset"])
+        except Exception:
+            errors.append(f"actuator {aid}: offset must be numeric")
+            valid = False
 
     try:
         direction = float(actuator["direction"])
@@ -521,6 +528,8 @@ def _validate_actuator_ranges(
             continue
 
         for actuator in actuators:
+            if not has_physical_limits(actuator):
+                continue
             aid = _label(actuator)
             lo = actuator["limit_min"]
             hi = actuator["limit_max"]

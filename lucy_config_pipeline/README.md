@@ -5,7 +5,8 @@
 
 Service/action layer for the hardware config workflow.
 
-- Config store operations on `config/hardware/` (`active.yaml`, `configs/*.yaml`, backups)
+- Config store operations on the robot's hardware directory (`active.yaml`, `configs/*.yaml`,
+  backups; see [Where the config lives](#where-the-config-lives))
 - Validation (schema + URDF cross-check)
 - `ConfigurePipeline` action phases: **validate → generate → build → flash → reload**
 
@@ -14,7 +15,7 @@ Service/action layer for the hardware config workflow.
 | # | Phase | Always runs? | What it does |
 |---|-------|--------------|--------------|
 | 1 | **VALIDATE** | yes | schema + URDF cross-check on the YAML |
-| 2 | **GENERATE** | **yes - including `simulation_only`** | runs `lucy_config_generator` and installs the resulting `inmoov_ros2_control.xacro` and `controllers.yaml` into `thais_urdf` so URDF limits and joint topology are up to date even when no firmware build runs |
+| 2 | **GENERATE** | **yes - including `simulation_only`** | runs `lucy_config_generator` and installs the resulting `<robot>_ros2_control.xacro`, `controllers.yaml` and `joint_limits.yaml` (calibrated robots) into the robot's cache directory (`~/.cache/lucy/robots/<robot_package>/generated/`), so URDF limits and joint topology are up to date even when no firmware build runs. The robot package is never written to |
 | 3 | **BUILD** | skipped in `simulation_only` / `build_only=false` | Cargo build (`thumbv6m-none-eabi`) + `elf2uf2-rs` per selected board |
 | 4 | **FLASH** | skipped in `simulation_only` / `build_only=true` | `picotool load` (no sudo by default) per board (see below) |
 | 5 | **RELOAD** | yes | calls `/lucy_control/restart` so `robot_state_publisher` + `ros2_control` re-read URDF + controller YAML; Gazebo topology changes still require a relaunch |
@@ -99,11 +100,44 @@ Env: `LUCY_PIPELINE_FLASH_TIMEOUT_SEC` (default **120**) caps each `picotool …
 ros2 launch lucy_config_pipeline config_pipeline.launch.py robot_package:=thais_urdf
 ```
 
-Optional: pass `config_dir:=/abs/path/to/config/hardware` to override source-path detection.
+Optional: pass `config_dir:=/abs/path/to/hardware` to use another hardware directory.
+
+## Where the config lives
+
+The pipeline never writes to the robot package. Three places, three roles:
+
+| Role | Where | Content |
+|------|-------|---------|
+| **Definition** (read-only, versioned) | robot package `config/robot_definition.yaml` | boards, actuators, pins, servo types, cameras, firmware, `generated_files`. **No** physical limits (`offset`, `limit_min`, `limit_max`, `default`) |
+| **Source of truth** (user data, back it up) | `<data>/robots/<robot_package>/hardware/` | `active.yaml` (definition + calibration + `definition:` and `meta:` blocks), `configs/`, `backups/`, `adapter_bindings.yaml`, `.calibration_session.yaml` |
+| **Derived** (safe to delete) | `<cache>/robots/<robot_package>/` | `generated/`: `<robot>_ros2_control.xacro`, `controllers.yaml`, `joint_limits.yaml`, `gazebo.xacro`, `gazebo_bridge.yaml`, `.stamp`; `firmware/`: per-board config |
+
+`<data>` is `$LUCY_DATA_DIR`, else `$XDG_DATA_HOME/lucy`, else `~/.local/share/lucy`.
+`<cache>` is `$LUCY_CACHE_DIR`, else `$XDG_CACHE_HOME/lucy`, else `~/.cache/lucy`.
+`$LUCY_CONFIG_DIR` (or the `config_dir` launch argument) replaces `hardware/` outright; its
+derived files then go to `<cache>/custom/<hash>/`. `lucy.launch.py` exports `LUCY_CONFIG_DIR`
+for every node it starts. The resolution lives in `lucy_config_generator.data_dir`.
+
+- **Seeding**: when `active.yaml` is missing, it is written from the robot definition, stamped
+  `definition: {package, hash}`. `configs/default.yaml` always follows the definition. When the
+  definition changes (its hash no longer matches), `active.yaml` is backed up to `backups/` and
+  reseeded, without merging: recalibrate.
+- **Every launch** (`lucy.launch.py`, the robots' `control` / `gazebo` launches) calls
+  `ensure_generated()`: it regenerates `<cache>/.../generated/` only when `active.yaml` (minus
+  `meta:`), the package or the generator changed, then passes `ros2_control_dir:=` and
+  `joint_limits_file:=` to the robot's xacro. Without `ros2_control_dir` the xacro is the bare
+  description (joint preview, tests).
+- **Uncalibrated real robot**: until every enabled actuator has its four physical limits, the
+  control supervisor starts `robot_state_publisher` only, plus the firmware bridge (torque off)
+  for robots whose `control.launch.py` sets `bridge_when_uncalibrated:=true` (SO-ARM101, for the
+  calibration wizard). Its restart answer starts with `calibration requise`. Mock and Gazebo
+  start with placeholder limits. The panel's editor lists the actuators still missing limits.
+- **Start over**: `rm -r ~/.local/share/lucy/robots/<robot_package>`, then recalibrate.
+  `rm -r ~/.cache/lucy` is always safe. Configs from before this layout are not migrated.
 
 ## Calibration (`calibration_node`)
 
-For robots with a `config/hardware/calibration_profile.yaml`; the others just idle.
+For robots whose package has a `config/hardware/calibration_profile.yaml`; the others just idle.
 
 - `/lucy/calibration/command` (`lucy_msgs/srv/CalibrationCommand`), `/lucy/calibration/status`
   (latched JSON): the wizard's session. See `src/calibration/session.py`.
@@ -114,4 +148,4 @@ For robots with a `config/hardware/calibration_profile.yaml`; the others just id
 
 With `real:=true` it reaches the servos only through the host firmware's maintenance socket;
 with `real:=false` it drives a simulated arm. Every EEPROM change is journaled first to
-`config/hardware/.calibration_session.yaml`, so an interrupted session can be restored.
+`hardware/.calibration_session.yaml`, so an interrupted session can be restored.

@@ -6,12 +6,12 @@
   <ros2_control name="LucyHardwareLeftArm" type="system">
     <hardware>
       <plugin>lucy_ros2_control/LucySystemHardware</plugin>
+      <param name="node_name">left_arm</param>
       <xacro:if value="$(arg use_mock_hardware)">
         <param name="publish_actuators">false</param>
       </xacro:if>
       <xacro:unless value="$(arg use_mock_hardware)">
         <param name="publisher_topic">actuators/left_arm</param>
-        <param name="node_name">left_arm</param>
       </xacro:unless>
     </hardware>
       <joint name="left_a_joint">
@@ -58,12 +58,12 @@
   <ros2_control name="LucyHardwareRightArm" type="system">
     <hardware>
       <plugin>lucy_ros2_control/LucySystemHardware</plugin>
+      <param name="node_name">right_arm</param>
       <xacro:if value="$(arg use_mock_hardware)">
         <param name="publish_actuators">false</param>
       </xacro:if>
       <xacro:unless value="$(arg use_mock_hardware)">
         <param name="publisher_topic">actuators/right_arm</param>
-        <param name="node_name">right_arm</param>
       </xacro:unless>
     </hardware>
       <joint name="right_a_joint">
@@ -90,12 +90,12 @@
   <ros2_control name="LucyHardwareTorsoHead" type="system">
     <hardware>
       <plugin>lucy_ros2_control/LucySystemHardware</plugin>
+      <param name="node_name">torso_head</param>
       <xacro:if value="$(arg use_mock_hardware)">
         <param name="publish_actuators">false</param>
       </xacro:if>
       <xacro:unless value="$(arg use_mock_hardware)">
         <param name="publisher_topic">actuators/torso</param>
-        <param name="node_name">torso_head</param>
       </xacro:unless>
     </hardware>
       <joint name="left_shoulder_y_link_joint">

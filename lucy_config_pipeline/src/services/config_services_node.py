@@ -38,14 +38,12 @@ class ConfigServicesNode(Node):
         config_store: ConfigStore,
         urdf_xacro: Path,
         base_path: Path,
-        controller_config: Path,
     ):
         super().__init__("lucy_config_services")
         self._robot_package = robot_package
         self._store = config_store
         self._urdf_xacro = urdf_xacro
         self._base_path = base_path
-        self._controller_config = controller_config
 
         self.create_service(ListConfigs, "config/list", self._on_list_configs)
         self.create_service(GetConfig, "config/get", self._on_get_config)
@@ -120,7 +118,6 @@ class ConfigServicesNode(Node):
                 data,
                 self._urdf_xacro,
                 self._base_path,
-                self._controller_config,
             )
             res.urdf_warnings = report.warnings
             if report.errors:
@@ -255,17 +252,16 @@ class ConfigServicesNode(Node):
 
 
 def main() -> None:  # pragma: no cover
-    from ..robot_paths import resolve_robot_description_paths
+    from lucy_config_generator.robot_paths import robot_description_paths
 
     rclpy.init()
     robot_root = Path(".")
-    urdf, base, controllers = resolve_robot_description_paths(robot_root)
+    urdf, base = robot_description_paths(robot_root)
     node = ConfigServicesNode(
         robot_package="thais_urdf",
         config_store=ConfigStore(Path(".")),
         urdf_xacro=urdf,
         base_path=base,
-        controller_config=controllers,
     )
     rclpy.spin(node)
     node.destroy_node()

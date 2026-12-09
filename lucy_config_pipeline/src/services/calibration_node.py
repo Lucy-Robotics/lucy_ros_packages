@@ -31,8 +31,8 @@ from ..calibration.session import load_profile
 from ..calibration.session import Session
 from ..calibration.session import SessionError
 from ..calibration.sim_backend import SimBackend
-from ..config_store import ConfigStore
 from ..main import _resolve_paths
+from ..main import open_store
 
 COMMAND_SERVICE = "/lucy/calibration/command"
 STATUS_TOPIC = "/lucy/calibration/status"
@@ -59,7 +59,7 @@ class CalibrationNode(Node):
         real = self.get_parameter("real").value
         self._real = str(real).strip().lower() not in ("false", "0", "no")
 
-        self._store = ConfigStore(_resolve_paths(robot_package, config_dir).config_dir)
+        self._store = open_store(_resolve_paths(robot_package, config_dir))
         self._profile = load_profile(self._store)
         self._mutex = threading.Lock()
         self._polls = 0

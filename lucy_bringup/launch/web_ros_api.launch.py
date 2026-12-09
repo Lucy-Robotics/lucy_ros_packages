@@ -148,8 +148,9 @@ def generate_launch_description():
         "config_dir",
         default_value="",
         description=(
-            "Override hardware config directory for lucy_config_pipeline "
-            "(empty = <robot_package>/config/hardware)"
+            "Hardware config directory for lucy_config_pipeline. Empty -> "
+            "$LUCY_CONFIG_DIR, else <data dir>/robots/<robot_package>/hardware "
+            "(see lucy_config_generator.data_dir)"
         ),
     )
 

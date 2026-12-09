@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 
 from lucy_config_generator.generate import generate_from_xacro_string_for_tests
 from lucy_config_generator.schema import derive_ros2_hardware_name
@@ -346,6 +347,21 @@ def test_golden_ros2_control():
         encoding="utf-8"
     )
     assert got == expected
+
+
+def test_ros2_control_keeps_node_name_in_mock_mode():
+    """Each block needs its own shm in mock mode too, or the blocks overwrite each other."""
+    data = _load_mapping()
+    got = generate_from_xacro_string_for_tests(
+        data, _fixture_urdf_xml(), {"ros2_control"}, None
+    )[GENERATED_FILES_DEFAULTS["ros2_control_xacro"]]
+    hardware_blocks = re.findall(r"<hardware>.*?</hardware>", got, re.S)
+    assert hardware_blocks
+    for block in hardware_blocks:
+        unconditional = re.sub(
+            r"<xacro:(if|unless)\b.*?</xacro:\1>", "", block, flags=re.S
+        )
+        assert '<param name="node_name">' in unconditional
 
 
 def test_ros2_control_emits_urdf_limits_on_command_interface():

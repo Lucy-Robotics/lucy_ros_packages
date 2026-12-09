@@ -26,6 +26,7 @@ def run_flash_phase(
     selected_boards: set[str] | None,
     boards_built_ok: set[str],
     workspace_src: Path,
+    artifact_dir: Path | None = None,
     picotool_timeout_seconds: int,
     usb_wait_seconds: int,
     uptime_wait_seconds: int,
@@ -49,7 +50,7 @@ def run_flash_phase(
 
     Returns ``(failed_board_ids, flashed_board_ids)`` in stable board order.
     """
-    paths = resolve_firmware_paths(data, workspace_src)
+    paths = resolve_firmware_paths(data, workspace_src, artifact_dir)
     plan = board_build_plan(data, selected_boards)
     flashable = [(b, t) for b, t in plan if b in boards_built_ok]
     boards_map = data.get("boards", {})

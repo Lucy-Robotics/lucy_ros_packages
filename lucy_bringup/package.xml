@@ -15,6 +15,7 @@
   <exec_depend>forward_command_controller</exec_depend>
   <exec_depend>rosbridge_server</exec_depend>
   <exec_depend>camera_ros</exec_depend>
+  <exec_depend>lucy_config_generator</exec_depend>
   <exec_depend>lucy_config_pipeline</exec_depend>
   <exec_depend>lucy_hardware_discovery</exec_depend>
   <exec_depend>lucy_kinematics</exec_depend>

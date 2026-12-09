@@ -3,15 +3,13 @@ from __future__ import annotations
 from pathlib import Path
 
 from ament_index_python.packages import get_package_share_directory
-from lucy_config_generator.schema import GENERATED_FILES_DEFAULTS
-from lucy_config_generator.schema import resolve_generated_files
+from lucy_config_generator.robot_paths import robot_description_paths
+from lucy_config_generator.seeding import prepare_config_dir
 import rclpy
-import yaml
 
 from .config_store import ConfigStore
 from .pipeline.action_server import PipelineActionServer
 from .pipeline.models import PipelinePaths
-from .robot_paths import resolve_robot_description_paths
 from .services.config_services_node import ConfigServicesNode
 
 
@@ -28,18 +26,6 @@ def _infer_robot_source_root(robot_package: str, share_dir: Path) -> Path:
     return share_dir
 
 
-def _active_generated_files(cfg_dir: Path) -> dict[str, str]:
-    """Generated-artifact filenames from the active preset (defaults if unreadable)."""
-    active = cfg_dir / "active.yaml"
-    try:
-        data = yaml.safe_load(active.read_text(encoding="utf-8"))
-        if isinstance(data, dict):
-            return resolve_generated_files(data)
-    except (OSError, ValueError, yaml.YAMLError):
-        pass
-    return dict(GENERATED_FILES_DEFAULTS)
-
-
 def _find_workspace_src(robot_root: Path) -> Path:
     for p in robot_root.parents:
         if p.name == "src":
@@ -51,25 +37,20 @@ def _resolve_paths(robot_package: str, config_dir: str) -> PipelinePaths:
     share_dir = Path(get_package_share_directory(robot_package))
     robot_root = _infer_robot_source_root(robot_package, share_dir)
 
-    cfg_dir = (
-        Path(config_dir).resolve()
-        if config_dir
-        else (robot_root / "config" / "hardware")
-    )
-    names = _active_generated_files(cfg_dir)
-    urdf_xacro, base_path, controller_config = resolve_robot_description_paths(
-        robot_root,
-        controllers_basename=names["controllers_yaml"],
-    )
+    cfg_dir = prepare_config_dir(robot_package, robot_root, config_dir)
+    urdf_xacro, base_path = robot_description_paths(robot_root)
 
     return PipelinePaths(
         config_dir=cfg_dir,
         urdf_xacro=urdf_xacro,
         base_path=base_path,
-        controller_config=controller_config,
         robot_root=robot_root,
         workspace_src=_find_workspace_src(robot_root),
     )
+
+
+def open_store(paths: PipelinePaths) -> ConfigStore:
+    return ConfigStore(paths.config_dir, defaults_dir=paths.defaults_dir)
 
 
 def main() -> None:
@@ -87,7 +68,7 @@ def main() -> None:
     paths = _resolve_paths(robot_package, config_dir)
     bootstrap.destroy_node()
 
-    store = ConfigStore(paths.config_dir)
+    store = open_store(paths)
     store.ensure_layout()
 
     services_node = ConfigServicesNode(
@@ -95,7 +76,6 @@ def main() -> None:
         config_store=store,
         urdf_xacro=paths.urdf_xacro,
         base_path=paths.base_path,
-        controller_config=paths.controller_config,
     )
     action_node = PipelineActionServer(paths=paths, config_store=store)
 

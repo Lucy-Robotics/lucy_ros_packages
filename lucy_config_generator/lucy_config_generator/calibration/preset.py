@@ -10,7 +10,8 @@ import re
 
 from lucy_config_generator.calibration.planning import _actuators_by_pin
 from lucy_config_generator.calibration.ticks import servo_window_to_joint_limits
-import yaml
+from lucy_config_generator.physical_limits import has_physical_limits
+from lucy_config_generator.root_blocks import set_root_block
 
 # Generated values are written with six significant digits.
 LIMIT_TOLERANCE_RAD = 1e-3
@@ -42,20 +43,15 @@ def set_calibration_block(
     the preset applies them to the URDF. ``adapter_serial`` is empty when calibrated
     outside the wizard, which has no way to know it.
     """
-    block = yaml.safe_dump(
+    return set_root_block(
+        text,
+        "calibration",
         {
-            "calibration": {
-                "adapter_serial": adapter_serial,
-                "calibrated_at": calibrated_at,
-                "homing_offsets": homing_offsets,
-            }
+            "adapter_serial": adapter_serial,
+            "calibrated_at": calibrated_at,
+            "homing_offsets": homing_offsets,
         },
-        sort_keys=False,
     )
-    stripped = re.sub(
-        r"(?m)^calibration:[^\n]*\n(?:[ \t]+[^\n]*\n|[ \t]*\n)*", "", text
-    )
-    return stripped.rstrip("\n") + "\n\n" + block
 
 
 def urdf_limits_from_config(config: dict) -> dict[str, tuple[float, float]]:
@@ -63,7 +59,7 @@ def urdf_limits_from_config(config: dict) -> dict[str, tuple[float, float]]:
     limits: dict[str, tuple[float, float]] = {}
     for actuator in config.get("actuators") or []:
         joint = str(actuator.get("urdf_joint") or "").strip()
-        if joint:
+        if joint and has_physical_limits(actuator):
             limits[joint] = servo_window_to_joint_limits(
                 float(actuator["limit_min"]),
                 float(actuator["limit_max"]),
@@ -79,7 +75,7 @@ def generated_limit_mismatches(xacro_text: str, config: dict) -> list[str]:
     problems: list[str] = []
     for actuator in config.get("actuators") or []:
         joint = str(actuator.get("urdf_joint") or "").strip()
-        if not joint:
+        if not joint or not has_physical_limits(actuator):
             continue
         section = re.search(
             rf'<joint name="{re.escape(joint)}">(.*?)</joint>', xacro_text, re.S

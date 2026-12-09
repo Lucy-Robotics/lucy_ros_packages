@@ -18,23 +18,54 @@ import yaml
 
 def _block_span(text: str, entry_id: str) -> tuple[int, int]:
     """Character span of the `- id: <entry_id>` list entry, up to the next one."""
-    opener = re.search(rf"(?m)^\s*-\s+id:\s+{re.escape(entry_id)}\s*$", text)
+    opener = re.search(
+        rf"(?m)^[ \t]*-[ \t]+id:[ \t]+{re.escape(entry_id)}[ \t]*$", text
+    )
     if opener is None:
         raise CalibrationError(f'no "- id: {entry_id}" entry found')
     start = opener.start()
-    following = re.search(r"(?m)^\s*-\s+id:\s+\S+\s*$", text[opener.end() :])
+    following = re.search(
+        r"(?m)^[ \t]*-[ \t]+id:[ \t]+\S+[ \t]*$", text[opener.end() :]
+    )
     end = opener.end() + following.start() if following else len(text)
     return start, end
 
 
+def _insert_key(block: str, entry_id: str, key: str, value: float) -> str:
+    lines = block.splitlines(keepends=True)
+    dash_col = len(lines[0]) - len(lines[0].lstrip(" \t"))
+    last = 0
+    indent = ""
+    for i, line in enumerate(lines[1:], start=1):
+        if not line.strip():
+            continue
+        col = len(line) - len(line.lstrip(" \t"))
+        if col <= dash_col:
+            break
+        last = i
+        indent = indent or line[:col]
+    if not indent:
+        opener = re.match(r"[ \t]*-[ \t]+", lines[0])
+        if opener is None:
+            raise CalibrationError(f'{entry_id}: cannot tell how to indent "{key}:"')
+        indent = " " * len(opener.group(0))
+    if not lines[last].endswith("\n"):
+        lines[last] += "\n"
+    lines.insert(last + 1, f"{indent}{key}: {value:g}\n")
+    return "".join(lines)
+
+
 def apply_updates(text: str, updates: dict[str, dict]) -> str:
-    """Rewrite the named keys inside each entry, leaving comments and order alone."""
     for entry_id, fields in updates.items():
         start, end = _block_span(text, entry_id)
         block = text[start:end]
         for key, value in fields.items():
-            block, count = re.subn(rf"(?m)^(\s*{key}:).*$", rf"\g<1> {value:g}", block)
-            if count != 1:
+            block, count = re.subn(
+                rf"(?m)^([ \t]*{key}:).*$", rf"\g<1> {value:g}", block
+            )
+            if count == 0:
+                block = _insert_key(block, entry_id, key, value)
+            elif count != 1:
                 raise CalibrationError(
                     f'{entry_id}: expected one "{key}:" line, found {count}'
                 )

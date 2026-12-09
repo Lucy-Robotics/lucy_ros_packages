@@ -12,7 +12,7 @@ import pytest
 import yaml
 
 _PKG = Path(__file__).resolve().parents[1] / "lucy_control_supervisor"
-SRC = (_PKG / "supervisor_node.py").read_text(encoding="utf-8")
+SRC = (_PKG / "startup_steps.py").read_text(encoding="utf-8")
 SPAWN_SRC = (_PKG / "controllers_spawn.py").read_text(encoding="utf-8")
 
 _FIXTURE = """
@@ -103,15 +103,16 @@ def test_disabled_joints_stay_limp_with_control_on():
 
 def test_post_spawn_waits_for_subscription_count():
     """Reload must not publish until DDS has matched the forward controller."""
-    assert "_publish_torque_after_match" in SRC
-    assert "wait_for_torque_match" in SRC
+    assert "torque_publishers_matched" in SRC
     assert "get_subscription_count" in SPAWN_SRC
     assert "TORQUE_MATCH_TIMEOUT_S" in SRC
-    spawn = SRC.index("def _spawn_controllers")
-    next_method = SRC.index("def _on_active_client")
-    body = SRC[spawn:next_method]
-    assert "_publish_torque_after_match" in body
-    assert "self._publish_torque_commands()" not in body
+    spawning = SRC.index("def _on_spawning")
+    next_method = SRC.index("def _on_waiting_sim")
+    body = SRC[spawning:next_method]
+    assert body.index("torque_publishers_matched") < body.index(
+        "self._publish_torque_commands()"
+    )
+    assert body.count("self._publish_torque_commands()") == 1
 
 
 def test_wait_publishes_after_match():

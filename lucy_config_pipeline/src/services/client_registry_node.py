@@ -30,7 +30,6 @@ from .control_arbitration import decide_control
 from .control_arbitration import decide_control_lock
 from .power_monitor import extract_voltages
 from .power_monitor import load_min_volts
-from .power_monitor import on_real_hardware
 
 HEARTBEAT_TOPIC = "/lucy/client_heartbeat"
 GOODBYE_TOPIC = "/lucy/client_goodbye"
@@ -65,7 +64,11 @@ _HEARTBEAT_QOS = QoSProfile(
 class ClientRegistryNode(Node):
     """Single-writer registry for connected clients and the active controller."""
 
-    def __init__(self, read_active_config: Callable[[], str] | None = None) -> None:
+    def __init__(
+        self,
+        read_active_config: Callable[[], str] | None = None,
+        hardware: bool = True,
+    ) -> None:
         super().__init__("lucy_client_registry")
 
         # client_id -> last-seen monotonic time.
@@ -98,12 +101,13 @@ class ClientRegistryNode(Node):
         self.create_subscription(
             Int32, BRIDGE_CLIENT_COUNT_TOPIC, self._on_bridge_client_count, _LATCHED_QOS
         )
-        self.create_subscription(
-            DynamicJointState,
-            DYNAMIC_JOINT_STATES_TOPIC,
-            self._on_dynamic_joint_states,
-            10,
-        )
+        if hardware:
+            self.create_subscription(
+                DynamicJointState,
+                DYNAMIC_JOINT_STATES_TOPIC,
+                self._on_dynamic_joint_states,
+                10,
+            )
         self.create_service(GetInt, GET_CLIENT_COUNT_SERVICE, self._on_get_client_count)
         self.create_service(ClientControl, CONTROL_SERVICE, self._on_control)
         self.create_service(ControlLock, CONTROL_LOCK_SERVICE, self._on_control_lock)
@@ -293,19 +297,18 @@ class ClientRegistryNode(Node):
 
 
 def main() -> None:  # pragma: no cover
-    from ..config_store import ConfigStore
     from ..main import _resolve_paths
+    from ..main import open_store
 
     rclpy.init()
     bootstrap = rclpy.create_node("lucy_client_registry_bootstrap")
     robot_package = bootstrap.declare_parameter("robot_package", "thais_urdf").value
     config_dir = bootstrap.declare_parameter("config_dir", "").value
     bootstrap.destroy_node()
-    store = ConfigStore(_resolve_paths(robot_package, config_dir).config_dir)
+    store = open_store(_resolve_paths(robot_package, config_dir))
     node = ClientRegistryNode(
-        read_active_config=(
-            store.read_active_yaml if on_real_hardware(os.environ) else None
-        )
+        read_active_config=store.read_active_yaml,
+        hardware=bool(os.environ.get("LUCY_BRIDGE", "").strip()),
     )
     try:
         rclpy.spin(node)

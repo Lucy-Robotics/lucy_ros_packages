@@ -2,23 +2,12 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
-import tempfile
 
+from lucy_config_generator.atomic_write import atomic_write_text
 import yaml
 
-
-def atomic_write_text(path: Path, text: str) -> None:
-    """Replace ``path`` in one step, so a crash leaves the old content or the new."""
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as out:
-            out.write(text)
-        os.replace(tmp, path)
-    except BaseException:
-        Path(tmp).unlink(missing_ok=True)
-        raise
+__all__ = ["atomic_write_text", "read_mapping"]
 
 
 def read_mapping(path: Path) -> dict:

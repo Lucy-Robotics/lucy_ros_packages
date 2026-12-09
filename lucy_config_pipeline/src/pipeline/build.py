@@ -24,12 +24,13 @@ def run_build_phase(
     data: dict,
     selected_boards: set[str] | None,
     workspace_src: Path,
+    artifact_dir: Path | None = None,
     timeout_seconds: int,
     feedback: Callable[..., None],
     log_error: Callable[[str], None],
 ) -> tuple[list[str], set[str]]:
     """Return ``(failed_board_ids, built_board_ids)``."""
-    paths = resolve_firmware_paths(data, workspace_src)
+    paths = resolve_firmware_paths(data, workspace_src, artifact_dir)
     if not paths.source_dir.exists():
         raise FileNotFoundError(paths.source_dir)
 

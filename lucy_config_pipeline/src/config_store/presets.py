@@ -6,10 +6,14 @@ from datetime import datetime
 from pathlib import Path
 import shutil
 
+from lucy_config_generator.root_blocks import read_root_block
+from lucy_config_generator.root_blocks import strip_root_block
+from lucy_config_generator.seeding import DEFINITION_KEY
+from lucy_config_generator.seeding import META_KEY
+from lucy_config_generator.seeding import with_meta
 import yaml
 
 from .io import atomic_write_text
-from .io import read_mapping
 
 
 def _calibration_block(text: str) -> dict:
@@ -40,8 +44,18 @@ class ConfigStorePresetsMixin:
     def write_named_yaml(self, config_name: str, config_yaml: str) -> Path:
         self.ensure_layout()
         path = self._named_path(config_name)
-        atomic_write_text(path, config_yaml)
+        atomic_write_text(path, strip_root_block(config_yaml, META_KEY))
         return path
+
+    def current_definition_hash(self) -> str:
+        for path in (self._named_path("default"), self.active_yaml):
+            if path.is_file():
+                stamp = read_root_block(
+                    path.read_text(encoding="utf-8"), DEFINITION_KEY
+                )
+                if stamp.get("hash"):
+                    return str(stamp["hash"])
+        return ""
 
     def read_calibration_block(self, config_name: str) -> dict:
         """Return the preset's ``calibration:`` block, empty if it has none or can't be read."""
@@ -57,6 +71,13 @@ class ConfigStorePresetsMixin:
         if not src.is_file():
             raise FileNotFoundError(src)
         text = src.read_text(encoding="utf-8")
+        current = self.current_definition_hash()
+        made_from = str(read_root_block(text, DEFINITION_KEY).get("hash") or "")
+        if current and made_from != current:
+            raise ValueError(
+                f"preset {config_name!r} was made for another version of the robot "
+                "definition; calibrate again from the default preset"
+            )
 
         meta = self.read_active_meta()
         backup_name = ""
@@ -66,24 +87,14 @@ class ConfigStorePresetsMixin:
             backup_name = f"{ts}_{old}"
             shutil.copy2(self.active_yaml, self.backups_dir / f"{backup_name}.yaml")
 
-        atomic_write_text(self.active_yaml, text)
         meta["name"] = config_name
         meta["activated_at"] = f"{datetime.utcnow().isoformat()}Z"
-        self._write_active_meta(meta)
+        atomic_write_text(self.active_yaml, with_meta(text, meta))
 
         adapter_serial = str(_calibration_block(text).get("adapter_serial") or "")
         if adapter_serial:
             self.bind_adapter(adapter_serial, config_name)
         return backup_name
-
-    def read_stock_urdf_limits(self) -> tuple[str, dict[str, tuple[float, float]]]:
-        """Return the file holding the URDF limits, and those for a preset with no calibration."""
-        data = read_mapping(self.stock_urdf_limits_yaml)
-        limits = data.get("joints") or {}
-        return str(data.get("urdf") or ""), {
-            str(joint): (float(pair[0]), float(pair[1]))
-            for joint, pair in limits.items()
-        }
 
     def delete(self, config_name: str) -> None:
         active = self.get_active_name()
