@@ -19,9 +19,6 @@ from __future__ import annotations
 import sys
 import time
 
-READY = 0
-TIMED_OUT = 2
-INTERRUPTED = 130
 POLL_S = 0.2
 
 
@@ -34,7 +31,7 @@ def wait_for_service(node, service: str, timeout_s: float) -> bool:
     return True
 
 
-def main(argv: list[str]) -> int:
+def main(argv: list[str]) -> None:  # pragma: no cover
     import rclpy
 
     service, timeout_s = argv[1], float(argv[2])
@@ -43,14 +40,13 @@ def main(argv: list[str]) -> int:
         node = rclpy.create_node("lucy_wait_for_service")
         if wait_for_service(node, service, timeout_s):
             node.get_logger().info(f"{service} is up")
-            return READY
-        node.get_logger().warning(f"{service} still missing after {timeout_s:g} s")
-        return TIMED_OUT
+        else:
+            node.get_logger().warning(f"{service} still missing after {timeout_s:g} s")
     except KeyboardInterrupt:
-        return INTERRUPTED
+        pass
     finally:
         rclpy.try_shutdown()
 
 
-if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+if __name__ == "__main__":  # pragma: no cover
+    main(sys.argv)

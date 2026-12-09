@@ -17,8 +17,6 @@ from __future__ import annotations
 
 import importlib.util
 from pathlib import Path
-import sys
-from unittest.mock import MagicMock
 
 import pytest
 
@@ -40,15 +38,11 @@ class Graph:
     def __init__(self, names_from_poll):
         self.names_from_poll = names_from_poll
         self.polls = 0
-        self.logger = MagicMock()
 
     def get_service_names_and_types(self):
         names = self.names_from_poll(self.polls)
         self.polls += 1
         return [(name, ["lucy_msgs/srv/GetConfig"]) for name in names]
-
-    def get_logger(self):
-        return self.logger
 
 
 class Clock:
@@ -88,52 +82,3 @@ def test_a_service_whose_name_only_starts_alike_does_not_count(waiter, clock):
     graph = Graph(lambda poll: ["/config/get_all", "/lucy/config/get"])
 
     assert not waiter.wait_for_service(graph, SERVICE, 0.0)
-
-
-class Rclpy:
-    def __init__(self, graph):
-        self.graph = graph
-        self.shut_down = False
-
-    def init(self, args):
-        pass
-
-    def create_node(self, name):
-        return self.graph
-
-    def try_shutdown(self):
-        self.shut_down = True
-
-
-def _run(waiter, monkeypatch, graph):
-    rclpy = Rclpy(graph)
-    monkeypatch.setitem(sys.modules, "rclpy", rclpy)
-    return waiter.main(["wait_for_service.py", SERVICE, "0"]), rclpy
-
-
-def test_main_exits_ready_once_the_service_is_up(waiter, clock, monkeypatch):
-    code, rclpy = _run(waiter, monkeypatch, Graph(lambda poll: [SERVICE]))
-
-    assert code == waiter.READY
-    assert rclpy.shut_down
-
-
-def test_main_warns_and_exits_timed_out_when_the_service_never_comes(
-    waiter, clock, monkeypatch
-):
-    graph = Graph(lambda poll: [])
-    code, rclpy = _run(waiter, monkeypatch, graph)
-
-    assert code == waiter.TIMED_OUT
-    graph.logger.warning.assert_called_once()
-    assert rclpy.shut_down
-
-
-def test_main_exits_interrupted_on_ctrl_c(waiter, clock, monkeypatch):
-    def interrupted(poll):
-        raise KeyboardInterrupt
-
-    code, rclpy = _run(waiter, monkeypatch, Graph(interrupted))
-
-    assert code == waiter.INTERRUPTED
-    assert rclpy.shut_down

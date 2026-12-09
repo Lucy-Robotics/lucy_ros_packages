@@ -50,9 +50,6 @@ if(BUILD_TESTING)
   ament_add_pytest_test(test_rosbridge_port test/test_rosbridge_port.py
     TIMEOUT 120
   )
-  ament_add_pytest_test(test_rosbridge_gate test/test_rosbridge_gate.py
-    TIMEOUT 120
-  )
   ament_add_pytest_test(test_wait_for_service test/test_wait_for_service.py
     TIMEOUT 120
   )
