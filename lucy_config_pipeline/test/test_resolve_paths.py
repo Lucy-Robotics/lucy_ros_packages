@@ -8,7 +8,7 @@ import pytest
 
 pytest.importorskip("rclpy")
 
-from src import main  # noqa: E402
+from lucy_config_pipeline.ros import main  # noqa: E402,I100
 
 
 @pytest.fixture

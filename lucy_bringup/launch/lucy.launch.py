@@ -69,10 +69,10 @@ from launch.substitutions import PathJoinSubstitution
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
+from lucy_config_generator.data_dir import resolve_config_dir
 from lucy_config_generator.ensure import ensure_generated
 from lucy_config_generator.robot_paths import load_robot_launch_defaults
 from lucy_config_generator.robot_paths import robot_description_paths
-from lucy_config_generator.seeding import prepare_config_dir
 from lucy_config_generator.stack_inputs import StackInputs
 
 MODES = ("mock", "sim", "real")
@@ -158,12 +158,12 @@ def _resolve_robot_paths(context):
     robot_root = _robot_root(robot_package)
     urdf_path, base_path = robot_description_paths(robot_root)
 
-    config_dir = prepare_config_dir(
-        robot_package,
-        robot_root,
-        LaunchConfiguration("config_dir").perform(context),
+    config_dir = resolve_config_dir(
+        robot_package, LaunchConfiguration("config_dir").perform(context)
     )
-    inputs = StackInputs.generated(ensure_generated(config_dir, robot_root))
+    inputs = StackInputs.generated(
+        ensure_generated(config_dir, robot_root, robot_package)
+    )
 
     defaults = {
         "urdf_path": str(urdf_path),

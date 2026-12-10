@@ -1,9 +1,9 @@
 from pathlib import Path
 
+from lucy_calibration.store import ConfigStore
+from lucy_config_pipeline.ros.config_services_node import ConfigServicesNode
 import pytest
 import rclpy
-from src.config_store import ConfigStore
-from src.services.config_services_node import ConfigServicesNode
 
 
 @pytest.fixture

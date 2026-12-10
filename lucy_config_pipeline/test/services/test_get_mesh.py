@@ -2,15 +2,15 @@ from pathlib import Path
 import struct
 import zlib
 
-import pytest
-import rclpy
-from rclpy.callback_groups import ReentrantCallbackGroup
-from src.config_store import ConfigStore
-from src.services.config_services_node import (
+from lucy_calibration.store import ConfigStore
+from lucy_config_pipeline.ros.config_services_node import (
     ConfigServicesNode,
     MESH_ENCODING_UTF8,
     MESH_ENCODING_ZLIB_BASE64,
 )
+import pytest
+import rclpy
+from rclpy.callback_groups import ReentrantCallbackGroup
 
 
 @pytest.fixture

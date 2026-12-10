@@ -6,9 +6,11 @@
 
 from __future__ import annotations
 
+import importlib.util
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 from typing import Any
 from typing import Sequence
 import xml.etree.ElementTree as ET
@@ -64,12 +66,15 @@ def _xacro_argv(
     if controller_config is not None:
         tail.append(f"controller_config:={controller_config}")
     tail.extend(xacro_args)
-    if shutil.which("ros2") is not None:
-        return ["ros2", "run", "xacro", "xacro", *tail]
     if shutil.which("xacro") is not None:
         return ["xacro", *tail]
+    if importlib.util.find_spec("xacro") is not None:
+        return [sys.executable, "-m", "xacro", *tail]
+    if shutil.which("ros2") is not None:
+        return ["ros2", "run", "xacro", "xacro", *tail]
     raise RuntimeError(
-        """Need 'ros2' (for `ros2 run xacro xacro`) or `xacro` on PATH to process URDF"""
+        "Need `xacro` on PATH, the xacro Python module, or `ros2` "
+        "(for `ros2 run xacro xacro`) to process URDF"
     )
 
 

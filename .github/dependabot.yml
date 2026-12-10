@@ -1,7 +1,7 @@
 version: 2
 updates:
   - package-ecosystem: pip
-    directories: ["/", "/lucy_config_generator"]
+    directories: ["/", "/lucy_config_generator", "/lucy_calibration"]
     schedule:
       interval: weekly
     groups:

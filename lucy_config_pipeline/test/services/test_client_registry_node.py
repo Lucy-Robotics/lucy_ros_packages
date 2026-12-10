@@ -1,10 +1,10 @@
 import time
 
+from lucy_config_pipeline.ros.client_registry_node import ClientRegistryNode
+from lucy_config_pipeline.ros.client_registry_node import NO_SERVO_POWER
+from lucy_config_pipeline.ros.client_registry_node import SOCKET_DROP_GRACE_S
 import pytest
 import rclpy
-from src.services.client_registry_node import ClientRegistryNode
-from src.services.client_registry_node import NO_SERVO_POWER
-from src.services.client_registry_node import SOCKET_DROP_GRACE_S
 from std_msgs.msg import Int32
 from std_msgs.msg import String
 

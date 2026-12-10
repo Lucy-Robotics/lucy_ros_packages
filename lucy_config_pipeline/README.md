@@ -10,6 +10,15 @@ Service/action layer for the hardware config workflow.
 - Validation (schema + URDF cross-check)
 - `ConfigurePipeline` action phases: **validate → generate → build → flash → reload**
 
+### Layout
+
+- `lucy_config_pipeline/core/`: pure Python, no ROS import. `core/pipeline/` holds the phases (validate, generate, build, flash), `core/validation.py` the schema and URDF checks.
+- `lucy_config_pipeline/ros/`: the nodes (config services, client registry, robot select, power monitor) and the `ConfigurePipeline` action server, which only adapts ROS types to the core.
+
+`core.pipeline.execute.run_pipeline(request, *, paths, config_store, progress, reload, wait_uptime, build_timeout_seconds, log_error)` runs the phases and returns a `PipelineResult`. `request` is a `PipelineRequest`, `paths` a `PipelinePaths`, and `progress`, `reload`, `wait_uptime` and `log_error` are callbacks, so it runs without rclpy.
+
+The config store (`ConfigStore`) comes from `lucy_calibration`, which owns the truth dir and its seeding. This package depends on `lucy_calibration`, which depends on `lucy_config_generator`.
+
 ### Phases
 
 | # | Phase | Always runs? | What it does |
@@ -141,17 +150,6 @@ for every node it starts. The resolution lives in `lucy_config_generator.data_di
 - **Start over**: `rm -r ~/.local/share/lucy/robots/<robot_package>`, then recalibrate.
   `rm -r ~/.cache/lucy` is always safe. Configs from before this layout are not migrated.
 
-## Calibration (`calibration_node`)
+## Calibration
 
-For robots whose package has a `config/hardware/calibration_profile.yaml`; the others just idle.
-
-- `/lucy/calibration/command` (`lucy_msgs/srv/CalibrationCommand`), `/lucy/calibration/status`
-  (latched JSON): the wizard's session. See `src/calibration/session.py`.
-- `/lucy/hardware_identity` (`lucy_msgs/srv/GetHardwareIdentity`): which arm is connected, and
-  whether it may be driven.
-- `/lucy/control_lock` (`lucy_msgs/srv/ControlLock`, on the client registry): while held,
-  nobody can take control. Held during a session, and while a real arm isn't identified.
-
-With `real:=true` it reaches the servos only through the host firmware's maintenance socket;
-with `real:=false` it drives a simulated arm. Every EEPROM change is journaled first to
-`hardware/.calibration_session.yaml`, so an interrupted session can be restored.
+The calibration wizard and arm identification run in `calibration_node`, owned by `lucy_calibration`. The launch file starts it next to the pipeline nodes.
