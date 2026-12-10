@@ -17,6 +17,7 @@ from lucy_msgs.srv import ClientControl
 from lucy_msgs.srv import ControlLock
 from lucy_msgs.srv import GetInt
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import QoSDurabilityPolicy
 from rclpy.qos import QoSHistoryPolicy
@@ -303,9 +304,12 @@ def main() -> None:  # pragma: no cover
     node = ClientRegistryNode(read_active_config=store.read_active_yaml)
     try:
         rclpy.spin(node)
+    except (KeyboardInterrupt, ExternalShutdownException):
+        pass
     finally:
         node.destroy_node()
-        rclpy.shutdown()
+        if rclpy.ok():
+            rclpy.shutdown()
 
 
 if __name__ == "__main__":  # pragma: no cover
