@@ -28,10 +28,14 @@ the busy port forever.
 """
 
 import os
+from pathlib import Path
+import shlex
 import socket
+import sys
 
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
+from launch.actions import GroupAction
 from launch.actions import IncludeLaunchDescription
 from launch.actions import LogInfo
 from launch.actions import OpaqueFunction
@@ -42,6 +46,9 @@ from launch.substitutions import EnvironmentVariable
 from launch.substitutions import LaunchConfiguration
 from launch.substitutions import PathJoinSubstitution
 from launch_ros.substitutions import FindPackageShare
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from android_fast_cores import android_fast_cores  # noqa: E402, I100
 
 DEFAULT_ROSBRIDGE_ADDRESS = "127.0.0.1"
 ROSBRIDGE_ADDRESS = LaunchConfiguration(
@@ -124,6 +131,17 @@ def _derive_real(context):
     """Set ``real`` (plain bool, for lucy_config_pipeline) from ``mode``."""
     mode = LaunchConfiguration("mode").perform(context)
     return [SetLaunchConfiguration("real", "true" if mode == "real" else "false")]
+
+
+def _pinned_on_android(rosbridge):
+    cores = android_fast_cores()
+    if not cores:
+        return rosbridge
+    keep_on_cores = Path(__file__).resolve().parent / "keep_on_cores.py"
+    prefix = shlex.join([sys.executable, str(keep_on_cores), ",".join(map(str, cores))])
+    return GroupAction(
+        [SetLaunchConfiguration("launch-prefix", prefix), rosbridge], scoped=True
+    )
 
 
 def generate_launch_description():
@@ -216,7 +234,7 @@ def generate_launch_description():
             mode_arg,
             OpaqueFunction(function=_select_rosbridge_port),
             OpaqueFunction(function=_derive_real),
-            rosbridge,
+            _pinned_on_android(rosbridge),
             config_pipeline_launch,
         ]
     )
