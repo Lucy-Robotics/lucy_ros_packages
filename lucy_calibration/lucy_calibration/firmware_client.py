@@ -36,7 +36,7 @@ class FirmwareBackend:
     """One connection to the firmware, reopened as needed. Not thread-safe."""
 
     def __init__(self, node: str) -> None:
-        self._path = socket_path(node)
+        self._node = node
         self._sock: socket.socket | None = None
         self._reader = None
 
@@ -49,11 +49,13 @@ class FirmwareBackend:
         self._reader = None
 
     def _ask(self, line: str) -> dict:
+        if not hasattr(socket, "AF_UNIX"):
+            raise FirmwareUnreachable("this platform has no Unix sockets")
         try:
             if self._sock is None:
                 self._sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
                 self._sock.settimeout(REPLY_TIMEOUT_S)
-                self._sock.connect(str(self._path))
+                self._sock.connect(str(socket_path(self._node)))
                 self._reader = self._sock.makefile("r", encoding="utf-8")
             self._sock.sendall(line.encode("utf-8") + b"\n")
             reply = self._reader.readline()
