@@ -25,10 +25,9 @@ setup(
     },
     entry_points={
         "console_scripts": [
-            "config_pipeline_node = src.main:main",
-            "client_registry_node = src.services.client_registry_node:main",
-            "robot_select_node = src.services.robot_select_node:main",
-            "calibration_node = src.services.calibration_node:main",
+            "config_pipeline_node = lucy_config_pipeline.ros.main:main",
+            "client_registry_node = lucy_config_pipeline.ros.client_registry_node:main",
+            "robot_select_node = lucy_config_pipeline.ros.robot_select_node:main",
         ],
     },
 )

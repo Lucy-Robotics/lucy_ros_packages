@@ -1,13 +1,13 @@
 from pathlib import Path
 
+from lucy_calibration.store import ConfigStore
+from lucy_config_pipeline.core.pipeline.selection import all_selected_serials_empty
+from lucy_config_pipeline.core.pipeline.selection import board_build_plan
+from lucy_config_pipeline.core.pipeline.selection import is_mega_board
+from lucy_config_pipeline.core.pipeline.selection import resolve_firmware_paths
+from lucy_config_pipeline.core.pipeline.selection import resolve_mapping_input
+from lucy_config_pipeline.core.pipeline.selection import select_boards_to_process
 import pytest
-from src.config_store import ConfigStore
-from src.pipeline.selection import all_selected_serials_empty
-from src.pipeline.selection import board_build_plan
-from src.pipeline.selection import is_mega_board
-from src.pipeline.selection import resolve_firmware_paths
-from src.pipeline.selection import resolve_mapping_input
-from src.pipeline.selection import select_boards_to_process
 
 
 def test_resolve_mapping_input_active_and_named(tmp_path: Path):

@@ -17,6 +17,7 @@
   <depend>python3-yaml</depend>
   <depend>xacro</depend>
 
+  <exec_depend>lucy_calibration</exec_depend>
   <exec_depend>lucy_config_generator</exec_depend>
 
   <test_depend>ament_copyright</test_depend>

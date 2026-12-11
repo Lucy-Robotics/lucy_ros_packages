@@ -24,9 +24,9 @@ Arguments:
 ---------
 - ``mode`` (default ``mock``): ``mock`` runs ros2_control on mock hardware (no robot,
   no simulator); ``sim`` runs the robot package's Gazebo stack; ``real`` drives the
-  physical robot through the host firmware picked by ``bridge``.
-- ``bridge`` (required with ``mode:=real``, rejected otherwise): ``linux`` drives
-  USB-serial Feetech servos from the host (``lucy_embedded_firmware_linux``, one per
+  physical robot through the host firmware its robot package names with ``bridge:`` in
+  ``config/control.launch.yaml`` (fork the package to drive it another way): ``linux``
+  drives USB-serial Feetech servos from the host (``lucy_embedded_firmware_linux``, one per
   ros2_control node); ``mcu_bridge`` relays to the microcontroller boards of the active
   hardware YAML (``lucy_embedded_firmware_mcu_bridge``, one per board).
   ``lucy_control_supervisor`` starts them with ``ros2 run`` and restarts them with the stack.
@@ -43,8 +43,8 @@ Examples::
 
     ros2 launch lucy_bringup lucy.launch.py rviz:=true
     ros2 launch lucy_bringup lucy.launch.py mode:=sim headless:=true
-    ros2 launch lucy_bringup lucy.launch.py mode:=real bridge:=linux robot_package:=so_arm101_urdf
-    ros2 launch lucy_bringup lucy.launch.py mode:=real bridge:=mcu_bridge domain_id:=3
+    ros2 launch lucy_bringup lucy.launch.py mode:=real robot_package:=so_arm101_urdf
+    ros2 launch lucy_bringup lucy.launch.py mode:=real robot_package:=inmoov_urdf domain_id:=3
 
 """
 
@@ -69,6 +69,11 @@ from launch.substitutions import PathJoinSubstitution
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
+from lucy_config_generator.data_dir import resolve_config_dir
+from lucy_config_generator.ensure import ensure_generated
+from lucy_config_generator.robot_paths import load_robot_launch_defaults
+from lucy_config_generator.robot_paths import robot_description_paths
+from lucy_config_generator.stack_inputs import StackInputs
 
 MODES = ("mock", "sim", "real")
 BRIDGES = ("linux", "mcu_bridge")
@@ -129,27 +134,10 @@ def _default_robot_package():
     return ""
 
 
-def _load_robot_launch_defaults(robot_root: Path) -> dict[str, str]:
-    """Relative path defaults from ``config/control.launch.yaml`` when present."""
-    config_path = robot_root / "config" / "control.launch.yaml"
-    if not config_path.is_file():
-        return {}
-    try:
-        import yaml
-    except ImportError:
-        return {}
-    try:
-        data = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
-    except (OSError, yaml.YAMLError):
-        return {}
-    if not isinstance(data, dict):
-        return {}
-    out: dict[str, str] = {}
-    for key in ("urdf_path", "base_path", "controllers_yaml"):
-        value = data.get(key)
-        if isinstance(value, str) and value.strip():
-            out[key] = value.strip()
-    return out
+def _robot_root(robot_package: str) -> Path:
+    return _infer_robot_source_root(
+        robot_package, get_package_share_directory(robot_package)
+    )
 
 
 def _resolve_robot_paths(context):
@@ -167,27 +155,29 @@ def _resolve_robot_paths(context):
     if not robot_package:
         # _validate_lucy_launch already raised; nothing to resolve.
         return []
-    share = get_package_share_directory(robot_package)
-    robot_root = _infer_robot_source_root(robot_package, share)
-    launch_defaults = _load_robot_launch_defaults(robot_root)
+    robot_root = _robot_root(robot_package)
+    urdf_path, base_path = robot_description_paths(robot_root)
 
-    def _abs(rel_or_abs: str) -> str:
-        p = Path(rel_or_abs)
-        if p.is_absolute():
-            return str(p)
-        return str((robot_root / p).resolve())
-
-    urdf_rel = launch_defaults.get("urdf_path", "description/urdf/robot.urdf.xacro")
-    base_rel = launch_defaults.get("base_path", "description")
-    controllers_rel = launch_defaults.get("controllers_yaml", "config/controllers.yaml")
+    config_dir = resolve_config_dir(
+        robot_package, LaunchConfiguration("config_dir").perform(context)
+    )
+    inputs = StackInputs.generated(
+        ensure_generated(config_dir, robot_root, robot_package)
+    )
 
     defaults = {
-        "urdf_path": _abs(urdf_rel),
+        "urdf_path": str(urdf_path),
         # Goes into a file:// URI in the xacro, so it must be posix.
-        "base_path": Path(_abs(base_rel)).as_posix(),
-        "controllers_yaml": _abs(controllers_rel),
+        "base_path": base_path.as_posix(),
+        "controllers_yaml": str(inputs.controllers_yaml),
     }
-    actions = []
+    actions = [
+        SetLaunchConfiguration("config_dir", str(config_dir)),
+        SetLaunchConfiguration(
+            "generated_xacro_args",
+            "".join(f" {arg}" for arg in inputs.xacro_mappings()),
+        ),
+    ]
     for key, default_value in defaults.items():
         if not LaunchConfiguration(key).perform(context).strip():
             actions.append(SetLaunchConfiguration(key, default_value))
@@ -205,25 +195,21 @@ def _flag(context, name: str) -> bool:
 
 def launch_settings(context) -> dict:
     """
-    Read and check bridge / headless / domain_id / robot_package against mode.
+    Read and check the launch settings against mode.
 
-    ``mode`` itself is checked by its DeclareLaunchArgument choices.
+    headless, domain_id and robot_package are checked against mode, and mode:=real
+    reads the bridge its robot package names. ``mode`` itself is checked by its
+    DeclareLaunchArgument choices.
     """
     mode = LaunchConfiguration("mode").perform(context)
-    bridge = LaunchConfiguration("bridge").perform(context).strip().lower()
+    bridge_arg = LaunchConfiguration("bridge", default="").perform(context).strip()
     domain_id = LaunchConfiguration("domain_id").perform(context).strip()
     robot_package = LaunchConfiguration("robot_package").perform(context).strip()
 
-    if mode == "real" and bridge not in BRIDGES:
+    if bridge_arg:
         raise RuntimeError(
-            "lucy.launch.py: mode:=real needs bridge:=linux (USB-serial servos driven "
-            "from this host) or bridge:=mcu_bridge (microcontroller boards)"
-            + (f", not bridge:={bridge!r}." if bridge else ".")
-        )
-    if mode != "real" and bridge:
-        raise RuntimeError(
-            f"lucy.launch.py: bridge:={bridge} only applies to mode:=real "
-            f"(got mode:={mode}). Drop bridge:= or add mode:=real."
+            f"lucy.launch.py: bridge:={bridge_arg} is no longer an argument: the robot "
+            "package names its bridge in config/control.launch.yaml. Drop bridge:=."
         )
     if _flag(context, "headless") and mode != "sim":
         raise RuntimeError(
@@ -241,6 +227,17 @@ def launch_settings(context) -> dict:
             "inmoov_urdf). Clone/build a robot package, or pass one "
             "explicitly with robot_package:=<pkg>."
         )
+    bridge = ""
+    if mode == "real":
+        declared = load_robot_launch_defaults(_robot_root(robot_package))
+        bridge = declared.get("bridge", "").lower()
+        if bridge not in BRIDGES:
+            raise RuntimeError(
+                f"lucy.launch.py: mode:=real needs {robot_package}/config/"
+                "control.launch.yaml to name its bridge: linux (USB-serial servos "
+                "driven from this host) or mcu_bridge (microcontroller boards)"
+                + (f", not {bridge!r}." if bridge else ".")
+            )
     return {
         "mode": mode,
         "bridge": bridge,
@@ -285,17 +282,7 @@ def generate_launch_description():
         choices=list(MODES),
         description=(
             "mock: mock hardware (no robot, no simulator); sim: Gazebo; "
-            "real: physical robot through bridge:="
-        ),
-    )
-
-    bridge_arg = DeclareLaunchArgument(
-        "bridge",
-        default_value="",
-        description=(
-            "mode:=real only (required there). linux: host drives USB-serial servos "
-            "(one lucy_embedded_firmware_linux per ros2_control node); mcu_bridge: host "
-            "relays to the microcontroller boards of the hardware YAML"
+            "real: physical robot through the bridge its robot package names"
         ),
     )
 
@@ -322,8 +309,10 @@ def generate_launch_description():
         "config_dir",
         default_value="",
         description=(
-            "Override hardware config directory for lucy_config_pipeline "
-            "(empty = <robot_package>/config/hardware)"
+            "Hardware config directory (presets, active preset, calibration). Empty -> "
+            "$LUCY_CONFIG_DIR, else ${LUCY_DATA_DIR:-${XDG_DATA_HOME:-~/.local/share}/lucy}"
+            "/robots/<robot_package>/hardware, seeded from the package's default preset. "
+            "Generated files go to ../generated next to it"
         ),
     )
 
@@ -362,7 +351,8 @@ def generate_launch_description():
         "controllers_yaml",
         default_value="",
         description=(
-            "controllers.yaml path. Empty -> <robot_package>/config/controllers.yaml"
+            "controllers.yaml path. Empty -> the one generated from config_dir "
+            "in ~/.cache/lucy"
         ),
     )
 
@@ -407,6 +397,7 @@ def generate_launch_description():
                 use_mock_hardware,
                 " controller_config:=",
                 controllers_yaml,
+                LaunchConfiguration("generated_xacro_args", default=""),
             ]
         ),
         value_type=str,
@@ -500,7 +491,6 @@ def generate_launch_description():
     return LaunchDescription(
         [
             mode_arg,
-            bridge_arg,
             domain_id_arg,
             robot_package_arg,
             config_dir_arg,

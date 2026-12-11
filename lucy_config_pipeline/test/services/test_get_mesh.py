@@ -2,15 +2,15 @@ from pathlib import Path
 import struct
 import zlib
 
-import pytest
-import rclpy
-from rclpy.callback_groups import ReentrantCallbackGroup
-from src.config_store import ConfigStore
-from src.services.config_services_node import (
+from lucy_calibration.store import ConfigStore
+from lucy_config_pipeline.ros.config_services_node import (
     ConfigServicesNode,
     MESH_ENCODING_UTF8,
     MESH_ENCODING_ZLIB_BASE64,
 )
+import pytest
+import rclpy
+from rclpy.callback_groups import ReentrantCallbackGroup
 
 
 @pytest.fixture
@@ -46,7 +46,6 @@ class TestGetMesh:
             config_store=ConfigStore(tmp_path / "hardware"),
             urdf_xacro=tmp_path / "missing.urdf.xacro",
             base_path=desc,
-            controller_config=tmp_path / "controllers.yaml",
         )
         try:
             req = GetMesh.Request()
@@ -74,7 +73,6 @@ class TestGetMesh:
             config_store=ConfigStore(tmp_path / "hardware"),
             urdf_xacro=tmp_path / "missing.urdf.xacro",
             base_path=desc,
-            controller_config=tmp_path / "controllers.yaml",
         )
         try:
             req = GetMesh.Request()
@@ -97,7 +95,6 @@ class TestGetMesh:
             config_store=ConfigStore(tmp_path / "hardware"),
             urdf_xacro=tmp_path / "missing.urdf.xacro",
             base_path=desc,
-            controller_config=tmp_path / "controllers.yaml",
         )
         try:
             mesh_service = next(s for s in node.services if s.srv_name == "mesh/get")
@@ -122,7 +119,6 @@ class TestGetMesh:
             config_store=ConfigStore(tmp_path / "hardware"),
             urdf_xacro=tmp_path / "missing.urdf.xacro",
             base_path=desc,
-            controller_config=tmp_path / "controllers.yaml",
         )
         try:
             req = GetMesh.Request()

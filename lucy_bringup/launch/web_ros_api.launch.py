@@ -20,6 +20,10 @@ Web control panel ROS API: rosbridge WebSocket + lucy_config_pipeline.
 Exposes config services and rosbridge for the Vite panel. Composed by
 ``lucy.launch.py``.
 
+rosbridge starts only once ``/config/get`` is advertised (or after
+``CONFIG_GET_WAIT_S``), so the panel never connects before the config services exist.
+Its port is chosen then, right before it binds.
+
 rosbridge listens on ``rosbridge_port`` (default ``$PORT_ROSBRIDGE``, else 9090). When that
 port is taken (e.g. a second Lucy stack on this host), the next free one up to
 ``rosbridge_port + PORT_SEARCH_SPAN - 1`` is used and logged, instead of rosbridge retrying
@@ -29,13 +33,17 @@ the busy port forever.
 
 import os
 import socket
+import sys
 
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
+from launch.actions import ExecuteProcess
 from launch.actions import IncludeLaunchDescription
 from launch.actions import LogInfo
 from launch.actions import OpaqueFunction
+from launch.actions import RegisterEventHandler
 from launch.actions import SetLaunchConfiguration
+from launch.event_handlers import OnProcessExit
 from launch.launch_description_sources import AnyLaunchDescriptionSource
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import EnvironmentVariable
@@ -51,6 +59,8 @@ ROSBRIDGE_ADDRESS = LaunchConfiguration(
 PORT_SEARCH_SPAN = 20
 # Kept in step with lucy.launch.py's own MODES.
 MODES = ("mock", "sim", "real")
+CONFIG_GET_SERVICE = "/config/get"
+CONFIG_GET_WAIT_S = "120"
 
 
 def port_is_free(address: str, port: int) -> bool:
@@ -120,6 +130,12 @@ def _select_rosbridge_port(context):
     ]
 
 
+def _start_rosbridge_unless_shutting_down(context, rosbridge):
+    if context.is_shutdown:
+        return []
+    return [*_select_rosbridge_port(context), rosbridge]
+
+
 def _derive_real(context):
     """Set ``real`` (plain bool, for lucy_config_pipeline) from ``mode``."""
     mode = LaunchConfiguration("mode").perform(context)
@@ -147,8 +163,9 @@ def generate_launch_description():
         "config_dir",
         default_value="",
         description=(
-            "Override hardware config directory for lucy_config_pipeline "
-            "(empty = <robot_package>/config/hardware)"
+            "Hardware config directory for lucy_config_pipeline. Empty -> "
+            "$LUCY_CONFIG_DIR, else <data dir>/robots/<robot_package>/hardware "
+            "(see lucy_config_generator.data_dir)"
         ),
     )
 
@@ -183,7 +200,7 @@ def generate_launch_description():
             ("call_services_in_new_thread", "true"),
             ("send_action_goals_in_new_thread", "true"),
             ("address", ROSBRIDGE_ADDRESS),
-            # Set by _select_rosbridge_port, which runs first.
+            # Set by _select_rosbridge_port, run just before this include.
             ("port", LaunchConfiguration("rosbridge_selected_port")),
         ],
     )
@@ -207,15 +224,36 @@ def generate_launch_description():
         ],
     )
 
+    config_get_waiter = ExecuteProcess(
+        cmd=[
+            sys.executable,
+            PathJoinSubstitution(
+                [FindPackageShare("lucy_bringup"), "launch", "wait_for_service.py"]
+            ),
+            CONFIG_GET_SERVICE,
+            CONFIG_GET_WAIT_S,
+        ],
+        name="wait_for_config_get",
+        output="screen",
+    )
+    start_rosbridge_after_waiter = RegisterEventHandler(
+        OnProcessExit(
+            target_action=config_get_waiter,
+            on_exit=lambda _event, context: _start_rosbridge_unless_shutting_down(
+                context, rosbridge
+            ),
+        )
+    )
+
     return LaunchDescription(
         [
             robot_package_arg,
             rosbridge_port_arg,
             config_dir_arg,
             mode_arg,
-            OpaqueFunction(function=_select_rosbridge_port),
             OpaqueFunction(function=_derive_real),
-            rosbridge,
+            start_rosbridge_after_waiter,
+            config_get_waiter,
             config_pipeline_launch,
         ]
     )

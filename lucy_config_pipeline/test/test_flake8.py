@@ -13,7 +13,7 @@ def test_flake8():
         "--config",
         str(pkg_root / "ament_flake8.ini"),
         str(pkg_root / "setup.py"),
-        str(pkg_root / "src"),
+        str(pkg_root / "lucy_config_pipeline"),
         str(pkg_root / "test"),
     ]
     with warnings.catch_warnings():

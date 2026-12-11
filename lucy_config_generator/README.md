@@ -9,6 +9,8 @@ Python tool that reads the hardware mapping YAML (`config/hardware/active.yaml`)
 2. **ros2_control**: `inmoov_ros2_control.xacro` with one `<ros2_control>` block per board in **`boards:`** document order. `hardware_name` / `node_name` / `publisher_topic` are derived and validated from each board id and YAML fields (see `schema.py`). Shoulder Y joints stay on whichever board the YAML assigns them to (typically `rp2040_torso_head`). Each actuated joint also gets `<command_interface name="torque_enable"/>` and `<command_interface name="position"><param name="min/max"/></command_interface>` from the URDF `<limit lower upper>` (radians); `LucySystemHardware` clamps position to those bounds in `write()` and copies `torque_enable` into shared memory. Calibration params on each joint are `offset` / `limit_min` / `limit_max` / `default` in **radians**.
 3. **Controllers**: `controllers.yaml` with `joint_state_broadcaster`, one trajectory controller per board, and a `forward_command_controller/ForwardCommandController` bound to `interface_name: torque_enable` (same joints). **`extra_joints`** are URDF joints that are not any YAML actuator (passive / unmapped only; all actuator rows are trajectory-controlled regardless of `enabled`). Gazebo does not export `torque_enable`; its spawners skip those controllers.
 
+The package is pure Python: it imports no ROS package (`test/test_core_is_ros_free.py` enforces it), so it runs without a ROS install apart from the xacro expansion. It reads the truth dir (or `robot_definition.yaml`) and writes only the cache.
+
 Schema validation lives in `lucy_config_generator/schema.py` for reuse by **`lucy_config_pipeline`**.
 
 ## Generated filenames (`generated_files`)
@@ -17,11 +19,17 @@ The ros2_control xacro and `controllers.yaml` basenames are centralized in the h
 
 ```yaml
 generated_files:
-  ros2_control_xacro: inmoov_ros2_control.xacro   # written to description/ros2_control/
-  controllers_yaml: controllers.yaml              # written to config/
+  ros2_control_xacro: inmoov_ros2_control.xacro   # written to ~/.cache/lucy/robots/<pkg>/generated/
+  controllers_yaml: controllers.yaml              # same directory
 ```
 
-Values are **bare filenames** (no path separators); the directories are fixed by repo convention. `inmoov.urdf.xacro` reads the basename via its `ros2_control_file` xacro arg, and the launches/supervisor forward the same value so the running stack loads the file the pipeline just installed. Resolve them in code with `schema.resolve_generated_files(data)`.
+Values are **bare filenames** (no path separators); the directory is the robot's cache (`data_dir.generated_dir_for`), kept up to date by `ensure.ensure_generated()`. `inmoov.urdf.xacro` reads the basename via its `ros2_control_file` xacro arg, and the launches/supervisor forward the same value so the running stack loads the file the pipeline just installed. Resolve them in code with `schema.resolve_generated_files(data)`.
+
+The generator only reads the truth dir (`~/.local/share/lucy/robots/<pkg>/hardware`) and only writes the cache (`~/.cache/lucy`). `ensure_generated()` generates from `active.yaml` while it matches the current `robot_definition.yaml` (or when there is no definition), and from the definition itself otherwise; it never creates or edits a file in the truth dir. Seeding and reseeding the truth dir belong to `lucy_calibration`.
+
+## xacro lookup
+
+URDF expansion picks the first of: `xacro` on `PATH`; `python -m xacro` when the `xacro` module is importable; `ros2 run xacro xacro` when `ros2` is on `PATH`. If none is available it raises a `RuntimeError` listing the three options.
 
 ## CLI
 
@@ -30,10 +38,9 @@ source /opt/ros/jazzy/setup.bash
 source install/setup.bash
 
 generate_config \
-  --input src/thais_urdf/config/hardware/active.yaml \
+  --input ~/.local/share/lucy/robots/thais_urdf/hardware/active.yaml \
   --urdf src/thais_urdf/description/urdf/inmoov.urdf.xacro \
   --base-path src/thais_urdf/description \
-  --controller-config src/thais_urdf/config/controllers.yaml \
   --output-dir /tmp/gen_out \
   --targets all
 ```

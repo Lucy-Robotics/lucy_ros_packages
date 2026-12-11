@@ -1,9 +1,9 @@
 from pathlib import Path
 
+from lucy_calibration.store import ConfigStore
+from lucy_config_pipeline.ros.config_services_node import ConfigServicesNode
 import pytest
 import rclpy
-from src.config_store import ConfigStore
-from src.services.config_services_node import ConfigServicesNode
 
 
 @pytest.fixture
@@ -25,7 +25,6 @@ class TestConfigServicesNode:
             config_store=ConfigStore(tmp_path / "hardware"),
             urdf_xacro=Path("/dev/null"),
             base_path=tmp_path,
-            controller_config=Path("/dev/null"),
         )
         try:
             response = node._on_get_config(GetConfig.Request(), GetConfig.Response())
@@ -53,7 +52,6 @@ class TestConfigServicesNode:
             config_store=store,
             urdf_xacro=Path("/dev/null"),
             base_path=tmp_path,
-            controller_config=Path("/dev/null"),
         )
         try:
             response = node._on_get_config(

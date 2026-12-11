@@ -27,6 +27,16 @@ flowchart LR
 | FLASH | skipped in sim-only / build_only | `picotool load` by `serial_id` (RP2040 only) |
 | RELOAD | yes | restart control so URDF + controllers reload |
 
+## Packages and data flow
+
+| Package | Role |
+|---------|------|
+| `lucy_config_generator` | pure Python; reads the truth dir (`~/.local/share/lucy`) or `robot_definition.yaml`, writes only the cache (`~/.cache/lucy`) |
+| `lucy_calibration` | owns the truth dir: `ConfigStore` seeds it from `robot_definition.yaml` (and reseeds when the definition changes) when a node opens the store; also the calibration rules, session and `calibration_node` |
+| `lucy_config_pipeline` | `core/` (pure, `run_pipeline`) and `ros/` (nodes, action server); uses the store from `lucy_calibration` |
+
+Dependency direction: `lucy_config_pipeline` -> `lucy_calibration` -> `lucy_config_generator`. The generator never writes the share dir.
+
 ## Generator outputs
 
 | `board_class` | Firmware crate |
@@ -89,4 +99,5 @@ ActuatorSharedState / JointTable  (alignas 64; N = MAX_ACTUATORS or const N)
 - Control-panel overview: [`../../../lucy_control_panel/docs/architecture/overview.md`](../../../lucy_control_panel/docs/architecture/overview.md)
 - Firmware: [`../../../lucy_embedded_firmware/docs/architecture/firmware.md`](../../../lucy_embedded_firmware/docs/architecture/firmware.md)
 - Package README: [`../../lucy_config_pipeline/README.md`](../../lucy_config_pipeline/README.md)
+- Calibration README: [`../../lucy_calibration/README.md`](../../lucy_calibration/README.md)
 - Generator README: [`../../lucy_config_generator/README.md`](../../lucy_config_generator/README.md)

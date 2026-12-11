@@ -40,8 +40,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--controller-config",
         type=Path,
-        required=True,
-        help="controllers.yaml passed into xacro (for extra_joints / URDF processing).",
+        default=None,
+        help="Optional controllers.yaml passed into xacro (robots whose URDF reads one).",
     )
     parser.add_argument(
         "--output-dir",
